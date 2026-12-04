@@ -35,13 +35,32 @@ const LandingPage = () => {
             <div className="landing-scan-box">
               <span className="landing-scan-title">Scan Visitor Digital Card</span>
               <p className="landing-scan-hint">Scan the QR code on a physical card or screen to immediately save contact and book appointments</p>
-              <button className="scan-btn-main" onClick={() => navigate('/scan')}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-                  <circle cx="12" cy="13" r="4"></circle>
-                </svg>
-                <span>Open Camera & Scan QR</span>
-              </button>
+              <div style={{ display: 'flex', gap: '0.85rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button className="scan-btn-main" onClick={() => navigate('/scan')}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                    <circle cx="12" cy="13" r="4"></circle>
+                  </svg>
+                  <span>Open Camera & Scan QR</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/cari')}
+                  style={{
+                    padding: '0.9rem 1.8rem',
+                    borderRadius: '999px',
+                    border: '2px solid #12417D',
+                    background: '#ffffff',
+                    color: '#12417D',
+                    fontWeight: 600,
+                    fontSize: '0.95rem',
+                    cursor: 'pointer',
+                    fontFamily: 'inherit'
+                  }}
+                >
+                  Cari Pegawai untuk Janji Temu
+                </button>
+              </div>
             </div>
 
             <div className="landing-features-preview">

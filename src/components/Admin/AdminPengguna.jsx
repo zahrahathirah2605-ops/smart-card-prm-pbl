@@ -8,6 +8,7 @@ import {
   updateAdminUser,
   deleteAdminUser
 } from '../../utils/adminStorage';
+import { perbaruiPengguna } from '../../services/kartuService';
 import './AdminPengguna.css';
 
 const AdminPengguna = () => {
@@ -133,7 +134,7 @@ const AdminPengguna = () => {
   const handleEditSubmit = (e) => {
     e.preventDefault();
     if (!editingUser) return;
-    const updated = updateAdminUser(editingUser.id, editingUser);
+    const updated = perbaruiPengguna(editingUser.id, editingUser);
     if (updated) {
       loadUsers();
       setIsEditModalOpen(false);

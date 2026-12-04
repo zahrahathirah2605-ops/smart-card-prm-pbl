@@ -1,17 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import PublicNavbar from '../Navbar/PublicNavbar';
 import Footer from '../Footer/Footer';
-import { getCardById, saveAppointment, isUserOwnCard } from '../../utils/cardStorage';
+import { getCardById, isUserOwnCard } from '../../utils/cardStorage';
+import { ambilKartuBySlug, kirimJanjiTemu } from '../../services/kartuService';
 import './JanjiTemu.css';
 
 const JanjiTemu = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const sumber = searchParams.get('sumber') || 'qr';
   const [card, setCard] = useState(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
+  const [notRobot, setNotRobot] = useState(false);
   const [submittedData, setSubmittedData] = useState(null);
   const [topToast, setTopToast] = useState(null);
   const [formData, setFormData] = useState({
@@ -27,8 +31,15 @@ const JanjiTemu = () => {
   });
 
   useEffect(() => {
-    const cardData = getCardById(id);
-    setCard(cardData);
+    let isMounted = true;
+    const loadCard = async () => {
+      const serviceCard = await ambilKartuBySlug(id);
+      if (isMounted) {
+        setCard(serviceCard || getCardById(id));
+      }
+    };
+    loadCard();
+    return () => { isMounted = false; };
   }, [id]);
 
   const isSelf = isUserOwnCard(id || card?.id);
@@ -64,7 +75,7 @@ const JanjiTemu = () => {
     return errors;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const errors = validateForm();
@@ -82,11 +93,11 @@ const JanjiTemu = () => {
       return;
     }
 
-    if (!agreeTerms) {
+    if (!agreeTerms || !notRobot) {
       setTopToast({
         type: 'error',
-        title: 'Terms Agreement Required',
-        message: 'Please check and agree to the PRM coordination terms before submitting.'
+        title: 'Verifikasi Diperlukan',
+        message: 'Harap centang persetujuan dan kotak verifikasi "Saya bukan robot" sebelum mengirim.'
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -94,32 +105,32 @@ const JanjiTemu = () => {
 
     setFieldErrors({});
 
-    const saved = saveAppointment({
-      ...formData,
-      targetNama: card?.namaLengkap || 'Card Owner',
-      targetId: card?.id || id
-    });
+    try {
+      const saved = await kirimJanjiTemu({
+        ...formData,
+        targetNama: card?.namaLengkap || card?.nama || 'Card Owner',
+        targetId: card?.id || id,
+        sumber
+      });
 
-    if (!saved) {
+      setSubmittedData(saved);
+      setIsSubmitted(true);
+      setTopToast({
+        type: 'success',
+        title: 'Pengajuan Janji Temu Berhasil Dikirim!',
+        message: `Permintaan pertemuan dengan ${card?.namaLengkap || card?.nama || 'pemilik kartu'} telah terkirim. Hasil (diterima/ditolak) akan dikirim ke email ${formData.email}.`
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => {
+        setTopToast(null);
+      }, 4500);
+    } catch (err) {
       setTopToast({
         type: 'error',
         title: 'Submission Failed',
-        message: 'Failed to record your appointment. Please check your details and try again.'
+        message: err.message || 'Failed to record your appointment. Please check your details and try again.'
       });
-      return;
     }
-
-    setSubmittedData(saved);
-    setIsSubmitted(true);
-    setTopToast({
-      type: 'success',
-      title: 'Appointment Request Submitted Successfully!',
-      message: `Your meeting proposal with ${card?.namaLengkap || 'the card owner'} has been sent. A confirmation notification was delivered to ${formData.email}.`
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setTimeout(() => {
-      setTopToast(null);
-    }, 4500);
   };
 
   return (
@@ -342,6 +353,9 @@ const JanjiTemu = () => {
                         onChange={handleChange}
                         required
                       />
+                      <small style={{ display: 'block', marginTop: '0.35rem', fontSize: '0.78rem', color: '#475569' }}>
+                        Jawaban (diterima/ditolak) akan dikirim ke email ini.
+                      </small>
                     </div>
                     <div className="jt-field">
                       <label className="jt-label">Phone / WhatsApp <span className="jt-required">*</span></label>
@@ -419,7 +433,7 @@ const JanjiTemu = () => {
                 </div>
 
                 {/* Privacy & Terms */}
-                <div className="jt-terms">
+                <div className="jt-terms" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                   <label className="jt-checkbox-label">
                     <input
                       type="checkbox"
@@ -432,14 +446,28 @@ const JanjiTemu = () => {
                       I agree that my contact information will only be used for this PRM meeting coordination.
                     </span>
                   </label>
+
+                  {/* TODO: Ganti placeholder ini dengan CAPTCHA asli (misal: reCAPTCHA / Turnstile) saat backend sudah tersedia */}
+                  <label className="jt-checkbox-label" style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+                    <input
+                      type="checkbox"
+                      className="jt-checkbox"
+                      checked={notRobot}
+                      onChange={(e) => setNotRobot(e.target.checked)}
+                    />
+                    <span className="jt-checkbox-custom"></span>
+                    <span className="jt-checkbox-text" style={{ fontWeight: 600, color: '#1e293b' }}>
+                      Saya bukan robot
+                    </span>
+                  </label>
                 </div>
 
                 {/* Submit Action */}
                 <div className="jt-submit-wrapper">
                   <button 
                     type="submit" 
-                    className={`jt-submit-btn ${!agreeTerms ? 'jt-submit-disabled' : ''}`}
-                    disabled={!agreeTerms}
+                    className={`jt-submit-btn ${(!agreeTerms || !notRobot) ? 'jt-submit-disabled' : ''}`}
+                    disabled={!agreeTerms || !notRobot}
                   >
                     Submit Appointment Request
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
