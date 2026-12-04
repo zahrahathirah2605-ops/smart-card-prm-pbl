@@ -147,6 +147,30 @@ const Profile = () => {
           </div>
         )}
 
+        {/* Pengaturan Privasi Pencarian Publik */}
+        <div className="profile-section-card" style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+          <div>
+            <h2 className="profile-section-title" style={{ marginBottom: '0.25rem' }}>Tampilkan di pencarian publik</h2>
+            <p className="profile-section-desc" style={{ margin: 0 }}>
+              Jika dimatikan, kartu Anda hanya bisa diakses lewat QR atau link langsung.
+            </p>
+          </div>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontWeight: 600, color: '#12417D' }}>
+            <input
+              type="checkbox"
+              checked={profile.tampilPublik !== false}
+              onChange={(e) => {
+                const updated = saveUserCard({ ...profile, tampilPublik: e.target.checked });
+                setProfile(updated);
+                setSaveSuccess(true);
+                setTimeout(() => setSaveSuccess(false), 2500);
+              }}
+              style={{ width: '20px', height: '20px', accentColor: '#12417D', cursor: 'pointer' }}
+            />
+            <span>{profile.tampilPublik !== false ? 'Aktif' : 'Nonaktif'}</span>
+          </label>
+        </div>
+
         <div className="profile-details-grid">
           {/* Identity & Account Information */}
           <div className="profile-section-card">

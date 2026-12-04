@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import Navbar from '../Navbar/Navbar';
 import PublicNavbar from '../Navbar/PublicNavbar';
 import Footer from '../Footer/Footer';
 import DigitalCardBadge from '../KartuNama/DigitalCardBadge';
-import { getCardById, getUserCard, downloadVCard, isUserOwnCard, exportCardToImage } from '../../utils/cardStorage';
+import { getCardById, getUserCard, exportCardToImage } from '../../utils/cardStorage';
+import { ambilKartuBySlug } from '../../services/kartuService';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import BusinessIcon from '@mui/icons-material/Business';
 import PhoneIcon from '@mui/icons-material/Phone';
@@ -20,37 +20,81 @@ import './PublicCard.css';
 
 const PublicCard = () => {
   const navigate = useNavigate();
-  const { id } = useParams();
+  const { id, slug } = useParams();
+  const targetSlugOrId = slug || id;
   const [card, setCard] = useState(null);
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [savedSuccess] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
   useEffect(() => {
-    const cardData = getCardById(id);
-    setCard(cardData);
-  }, [id]);
+    let isMounted = true;
+    const loadCard = async () => {
+      setIsLoading(true);
+      setNotFound(false);
+      if (slug) {
+        const serviceCard = await ambilKartuBySlug(slug);
+        if (!isMounted) return;
+        if (serviceCard) {
+          setCard(serviceCard);
+        } else {
+          // Cek apakah slug cocok dengan kartu pengguna internal yang sedang login / tersimpan
+          const userCard = getUserCard();
+          if (userCard && userCard.id === slug) {
+            setCard(userCard);
+          } else {
+            setNotFound(true);
+          }
+        }
+      } else {
+        const cardData = getCardById(id);
+        if (isMounted) setCard(cardData);
+      }
+      if (isMounted) setIsLoading(false);
+    };
+    loadCard();
+    return () => { isMounted = false; };
+  }, [id, slug]);
 
-  if (!card) {
+  if (isLoading) {
     return (
       <div className="public-card-page" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
-        <p>Loading digital business card...</p>
+        <p>Memuat kartu nama digital...</p>
       </div>
     );
   }
 
-  // STRICT CHECK: Visitor is ONLY considered "self" if:
-  // 1. User is actually logged in as 'user'
-  // 2. The ID matches their own user profile ID
-  // Anyone scanning a partner (e.g. budi-santoso) or an external card is NOT self
-  const loggedRole = localStorage.getItem('smart_card_logged_role');
-  const userProfile = getUserCard();
-  const isSelf = loggedRole === 'user' && (id === userProfile.id);
-
-  const handleDownloadContact = () => {
-    downloadVCard(card);
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
-  };
+  if (notFound || !card) {
+    return (
+      <div className="public-card-page">
+        <PublicNavbar active="cari" hideScanAction={true} />
+        <div className="card-main-content" style={{ textAlign: 'center', padding: '4rem 1.5rem', maxWidth: '560px', margin: '0 auto' }}>
+          <h1 className="page-title" style={{ marginBottom: '0.75rem' }}>Kartu tidak ditemukan</h1>
+          <p className="page-subtitle" style={{ marginBottom: '2rem' }}>
+            Maaf, kartu nama digital dengan tautan tersebut tidak tersedia atau sudah tidak aktif.
+          </p>
+          <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-primary-action"
+              onClick={() => navigate('/cari')}
+            >
+              Cari Pegawai / Dosen
+            </button>
+            <button
+              type="button"
+              className="btn-outline-action"
+              onClick={() => navigate('/')}
+            >
+              Kembali ke Beranda
+            </button>
+          </div>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   const handleDownloadImage = async () => {
     setIsExporting(true);
@@ -67,8 +111,8 @@ const PublicCard = () => {
 
   return (
     <div className="public-card-page">
-      {/* If viewing own card as logged-in user, use User Navbar. Otherwise, always show clean PublicNavbar */}
-      {isSelf ? <Navbar active="card" /> : <PublicNavbar active="card" hideScanAction={true} />}
+      {/* Selalu gunakan layout publik pada halaman kartu publik */}
+      <PublicNavbar active="card" hideScanAction={true} />
 
       {/* Main Content */}
       <div className="card-main-content">
@@ -79,11 +123,7 @@ const PublicCard = () => {
           </span>
           <h1 className="page-title">Digital Business Card</h1>
           <p className="page-subtitle">
-            {isSelf ? (
-              <>This is your official business card as seen by your partners and contacts.</>
-            ) : (
-              <>Official business profile of <strong>{card.namaLengkap}</strong> from {card.instansi}.</>
-            )}
+            Official business profile of <strong>{card.namaLengkap}</strong> from {card.instansi}.
           </p>
         </div>
 
@@ -239,7 +279,13 @@ const PublicCard = () => {
                     </>
                   )}
                 </button>
-
+                {/* Tombol Ajukan Janji Temu untuk pengunjung */}
+                <button
+                  className="btn-accent-appointment"
+                  onClick={() => navigate(`/janji-temu/${card.slug || card.id || targetSlugOrId}?sumber=${slug ? 'link' : 'qr'}`)}
+                >
+                  📅 Schedule Appointment (PRM)
+                </button>
                 {/* Save Contact: ONLY shown for visitors / external guests, NOT for self registered user */}
                 {!isSelf && (
                   <button

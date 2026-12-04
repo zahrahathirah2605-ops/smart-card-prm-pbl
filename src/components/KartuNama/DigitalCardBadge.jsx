@@ -61,7 +61,7 @@ const DigitalCardBadge = ({ card, qrUrl, elementId = 'printable-card' }) => {
         {/* Middle Column: Details (Name, Role, Company, Contacts) */}
         <div className="card-details-section">
           <div className="card-header-info">
-            <h2 className="card-owner-name">{card?.namaLengkap || 'Aprillia Bunga Lestari'}</h2>
+            <h2 className="card-owner-name">{card?.namaLengkap || card?.nama || 'Nama Pengguna'}</h2>
             <p className="card-owner-role">{card?.jabatan || 'Professional'}</p>
             <p className="card-owner-org">{card?.instansi || 'Organization'}</p>
           </div>

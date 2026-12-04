@@ -6,6 +6,7 @@ import Home from './components/Home/Home';
 import KartuNama from './components/KartuNama/KartuNama';
 import PublicCard from './components/PublicCard/PublicCard';
 import ScanQR from './components/ScanQR/ScanQR';
+import CariPegawai from './components/CariPegawai/CariPegawai';
 import JanjiTemu from './components/JanjiTemu/JanjiTemu';
 import JadwalPertemuan from './components/JanjiTemu/JadwalPertemuan';
 import RiwayatPRM from './components/RiwayatPRM/RiwayatPRM';
@@ -30,7 +31,9 @@ function App() {
         {/* Public Visitor Routes */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/cari" element={<CariPegawai />} />
         <Route path="/card/:id" element={<PublicCard />} />
+        <Route path="/kartu/:slug" element={<PublicCard />} />
         <Route path="/scan" element={<ScanQR />} />
         <Route path="/janji-temu/:id" element={<JanjiTemu />} />
 

@@ -1,0 +1,346 @@
+.cari-page-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f8fafc;
+  font-family: 'Poppins', sans-serif;
+  color: #0f172a;
+}
+
+.cari-main-content {
+  flex: 1;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+  box-sizing: border-box;
+}
+
+.cari-header-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 2.25rem;
+  box-shadow: 0 4px 20px rgba(18, 65, 125, 0.05);
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.cari-badge {
+  display: inline-block;
+  background: #eff6ff;
+  color: #12417D;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  margin-bottom: 0.75rem;
+  border: 1px solid #bfdbfe;
+}
+
+.cari-title {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: #12417D;
+  margin: 0 0 0.5rem;
+}
+
+.cari-subtitle {
+  font-size: 0.95rem;
+  color: #475569;
+  max-width: 650px;
+  margin: 0 auto 1.75rem;
+  line-height: 1.6;
+}
+
+.cari-search-wrapper {
+  max-width: 620px;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.cari-label {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 0.5rem;
+}
+
+.cari-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cari-search-icon {
+  position: absolute;
+  left: 1rem;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.cari-input {
+  width: 100%;
+  padding: 0.85rem 2.75rem 0.85rem 2.85rem;
+  border-radius: 12px;
+  border: 1.5px solid #cbd5e1;
+  font-size: 1rem;
+  font-family: inherit;
+  color: #0f172a;
+  background: #ffffff;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
+
+.cari-input:focus {
+  outline: 2px solid #12417D;
+  outline-offset: 1px;
+  border-color: #12417D;
+  box-shadow: 0 0 0 4px rgba(18, 65, 125, 0.12);
+}
+
+.cari-clear-btn {
+  position: absolute;
+  right: 0.75rem;
+  background: #e2e8f0;
+  border: none;
+  color: #334155;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cari-clear-btn:hover {
+  background: #cbd5e1;
+}
+
+.cari-clear-btn:focus-visible {
+  outline: 2px solid #12417D;
+  outline-offset: 2px;
+}
+
+/* State Boxes */
+.cari-state-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 3rem 1.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cari-state-error {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.cari-empty-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+}
+
+.cari-state-text {
+  font-size: 0.95rem;
+  color: #475569;
+  margin: 0;
+}
+
+.cari-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3.5px solid #e2e8f0;
+  border-top-color: #12417D;
+  border-radius: 50%;
+  animation: cariSpin 0.8s linear infinite;
+}
+
+@keyframes cariSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cari-retry-btn {
+  padding: 0.6rem 1.4rem;
+  border-radius: 999px;
+  border: none;
+  background: #12417D;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* Results Grid */
+.cari-results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+.cari-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cari-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(18, 65, 125, 0.08);
+}
+
+.cari-card-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.cari-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #12417D 0%, #1e5ba8 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(18, 65, 125, 0.2);
+}
+
+.cari-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cari-avatar-initials {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.cari-card-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.cari-card-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 0.2rem;
+  line-height: 1.3;
+}
+
+.cari-card-role {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #12417D;
+  margin: 0 0 0.15rem;
+  line-height: 1.35;
+}
+
+.cari-card-unit {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.cari-card-actions {
+  display: flex;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.cari-btn-profil {
+  flex: 1;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1.5px solid #12417D;
+  background: #ffffff;
+  color: #12417D;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: background 0.2s, color 0.2s;
+}
+
+.cari-btn-profil:hover {
+  background: #eff6ff;
+}
+
+.cari-btn-profil:focus-visible {
+  outline: 2px solid #12417D;
+  outline-offset: 2px;
+}
+
+.cari-btn-janji {
+  flex: 1.2;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: none;
+  background: #FF6347;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.cari-btn-janji:hover {
+  background: #e55338;
+  transform: translateY(-1px);
+}
+
+.cari-btn-janji:focus-visible {
+  outline: 2px solid #12417D;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .cari-header-box {
+    padding: 1.5rem 1.1rem;
+  }
+  .cari-title {
+    font-size: 1.5rem;
+  }
+  .cari-results-grid {
+    grid-template-columns: 1fr;
+  }
+  .cari-card-actions {
+    flex-direction: column;
+  }
+}
