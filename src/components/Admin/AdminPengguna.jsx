@@ -5,10 +5,13 @@ import Footer from '../Footer/Footer';
 import {
   getAdminUsers,
   toggleUserStatus,
-  updateAdminUser,
   deleteAdminUser
 } from '../../utils/adminStorage';
 import { perbaruiPengguna } from '../../services/kartuService';
+
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import CloseIcon from '@mui/icons-material/Close';
 import './AdminPengguna.css';
 
 const AdminPengguna = () => {
@@ -16,7 +19,7 @@ const AdminPengguna = () => {
   const [users, setUsers] = useState(() => getAdminUsers());
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL'); // 'ALL' | 'Active' | 'Inactive'
-  
+
   // State to toggle between Table and Add User Form
   const [isAdding, setIsAdding] = useState(false);
 
@@ -47,7 +50,7 @@ const AdminPengguna = () => {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
-    const showAlertModal = (title, message, type = 'error') => {
+  const showAlertModal = (title, message, type = 'error') => {
     setAlertModal({ title, message, type });
   };
   const showToast = (message, type = 'success') => {
@@ -179,7 +182,7 @@ const AdminPengguna = () => {
         <div className="admin-alert-modal-overlay" onClick={() => setAlertModal(null)} role="dialog" aria-modal="true">
           <div className="admin-alert-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className={`admin-alert-icon-wrapper ${alertModal.type}`}>
-              {alertModal.type === 'error' ? '✕' : alertModal.type === 'warning' ? '⚠️' : '✓'}
+              {alertModal.type === 'error' ? <CloseIcon sx={{ fontSize: 28 }} /> : alertModal.type === 'warning' ? <WarningAmberIcon sx={{ fontSize: 28 }} /> : <CheckCircleOutlineIcon sx={{ fontSize: 28 }} />}
             </div>
             <h3 className="admin-alert-title">{alertModal.title}</h3>
             <p className="admin-alert-message">{alertModal.message}</p>
@@ -200,8 +203,8 @@ const AdminPengguna = () => {
         {/* Toast Notification */}
         {notification && (
           <div className={`admin-toast-banner ${notification.type}`}>
-            <span>{notification.type === 'success' ? '✓' : '⚠️'} {notification.message}</span>
-            <button onClick={() => setNotification(null)}>✕</button>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>{notification.type === 'success' ? <CheckCircleOutlineIcon sx={{ fontSize: 18 }} /> : <WarningAmberIcon sx={{ fontSize: 18 }} />} {notification.message}</span>
+            <button onClick={() => setNotification(null)} style={{ display: 'inline-flex', alignItems: 'center' }}><CloseIcon sx={{ fontSize: 16 }} /></button>
           </div>
         )}
 
@@ -210,7 +213,7 @@ const AdminPengguna = () => {
           <div>
             {/* Back Button to Users List */}
             <div style={{ marginBottom: '1.5rem' }}>
-              <button 
+              <button
                 onClick={() => setIsAdding(false)}
                 style={{ background: 'none', border: 'none', color: '#12417D', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', padding: 0, fontSize: '0.95rem' }}
               >
@@ -231,7 +234,7 @@ const AdminPengguna = () => {
             {/* Card Form */}
             <div style={{ background: '#ffffff', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '2.5rem', boxShadow: '0 4px 20px rgba(0,0,0,0.03)', maxWidth: '850px' }}>
               <form onSubmit={handleAddSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                
+
                 {/* Full Name */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <label style={{ fontWeight: 600, fontSize: '0.9rem', color: '#1e293b' }}>
@@ -376,8 +379,8 @@ const AdminPengguna = () => {
               </div>
 
               {/* Add User Navigation Button */}
-              <button 
-                className="btn-add-user-primary" 
+              <button
+                className="btn-add-user-primary"
                 onClick={() => navigate('/admin/tambah-pengguna')}
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -588,7 +591,7 @@ const AdminPengguna = () => {
                   <h3 className="admin-modal-title">Edit User Data ({editingUser.id})</h3>
                   <p className="admin-modal-sub">Update profile information or status of registered user</p>
                 </div>
-                <button className="admin-modal-close" onClick={() => setIsEditModalOpen(false)}>✕</button>
+                <button className="admin-modal-close" onClick={() => setIsEditModalOpen(false)} aria-label="Close">×</button>
               </div>
 
               <form onSubmit={handleEditSubmit} className="admin-profile-form">
