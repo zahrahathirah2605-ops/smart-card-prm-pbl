@@ -32,6 +32,7 @@ const Navbar = ({ active = 'home' }) => {
 
   const handleLogout = () => {
     localStorage.removeItem('smart_card_logged_role');
+    localStorage.removeItem('smart_card_token');
     navigate('/');
   };
 

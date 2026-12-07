@@ -18,6 +18,7 @@ import AdminAktivitas from './components/Admin/AdminAktivitas';
 import AdminTambahPengguna from './components/Admin/AdminTambahPengguna';
 
 import ProtectedRoute from './components/Auth/ProtectedRoute';
+import AdminErrorBoundary from './components/Common/AdminErrorBoundary';
 import KelolaPRM from './components/KelolaPRM/KelolaPRM';
 import KontakRelasi from './components/KontakRelasi/KontakRelasi';
 import TambahKontakEksternal from './components/KontakRelasi/TambahKontakEksternal';
@@ -32,8 +33,8 @@ function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/cari" element={<CariPegawai />} />
-        <Route path="/card/:id" element={<PublicCard />} />
-        <Route path="/kartu/:slug" element={<PublicCard />} />
+        <Route path="/card/:id" element={<AdminErrorBoundary><PublicCard /></AdminErrorBoundary>} />
+        <Route path="/kartu/:slug" element={<AdminErrorBoundary><PublicCard /></AdminErrorBoundary>} />
         <Route path="/scan" element={<ScanQR />} />
         <Route path="/janji-temu/:id" element={<JanjiTemu />} />
 
@@ -108,7 +109,9 @@ function App() {
           path="/admin"
           element={
             <ProtectedRoute allowedRoles={['admin']}>
-              <AdminHome />
+              <AdminErrorBoundary>
+                <AdminHome />
+              </AdminErrorBoundary>
             </ProtectedRoute>
           }
         />
@@ -116,7 +119,9 @@ function App() {
           path="/admin/pengguna"
           element={
             <ProtectedRoute allowedRoles={['admin']}>
-              <AdminPengguna />
+              <AdminErrorBoundary>
+                <AdminPengguna />
+              </AdminErrorBoundary>
             </ProtectedRoute>
           }
         />
@@ -124,7 +129,9 @@ function App() {
           path="/admin/aktivitas"
           element={
             <ProtectedRoute allowedRoles={['admin']}>
-              <AdminAktivitas />
+              <AdminErrorBoundary>
+                <AdminAktivitas />
+              </AdminErrorBoundary>
             </ProtectedRoute>
           }
         />
@@ -132,7 +139,9 @@ function App() {
           path="/admin/tambah-pengguna"
           element={
             <ProtectedRoute allowedRoles={['admin']}>
-              <AdminTambahPengguna />
+              <AdminErrorBoundary>
+                <AdminTambahPengguna />
+              </AdminErrorBoundary>
             </ProtectedRoute>
           }
         />
