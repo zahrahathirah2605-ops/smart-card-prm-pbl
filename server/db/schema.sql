@@ -32,9 +32,11 @@ CREATE TABLE users (
 CREATE TABLE pengguna_terdaftar (
     id_user         INT UNSIGNED  NOT NULL,
     nama            VARCHAR(100)  NOT NULL,
+    nim_nik         VARCHAR(50)   NULL,
     nomor_telepon   VARCHAR(20)   NULL,
     status_akun     ENUM('Aktif', 'Nonaktif') NOT NULL DEFAULT 'Aktif',
     PRIMARY KEY (id_user),
+    UNIQUE KEY uq_pengguna_nim_nik (nim_nik),
     CONSTRAINT fk_pengguna_users
         FOREIGN KEY (id_user) REFERENCES users (id_user)
         ON DELETE CASCADE ON UPDATE CASCADE
@@ -48,6 +50,7 @@ CREATE TABLE pengguna_terdaftar (
 CREATE TABLE kartu_nama_digital (
     id_kartu            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
     id_user             INT UNSIGNED  NOT NULL,
+    slug                VARCHAR(120)  NULL,
     nama_lengkap        VARCHAR(100)  NOT NULL,
     jabatan             VARCHAR(100)  NULL,
     instansi            VARCHAR(150)  NULL,
@@ -60,6 +63,7 @@ CREATE TABLE kartu_nama_digital (
     -- datanya = 'Lengkap'. State "Nonaktif" tidak disimpan di sini, tetapi diambil dari
     -- pengguna_terdaftar.status_akun. State "Sedang Diedit" hanya ada di aplikasi.
     status_kartu        ENUM('Belum Lengkap', 'Lengkap') NOT NULL DEFAULT 'Belum Lengkap',
+    tampil_publik       TINYINT(1)    NOT NULL DEFAULT 1,
     -- Dari user story CRD-01 (dipakai tim, perlu ditambahkan ke class diagram):
     foto                VARCHAR(255)  NULL,
     tautan_media_sosial VARCHAR(255)  NULL,
@@ -67,6 +71,7 @@ CREATE TABLE kartu_nama_digital (
     tanggal_diperbarui  DATETIME      NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id_kartu),
     UNIQUE KEY uq_kartu_user (id_user),
+    UNIQUE KEY uq_kartu_slug (slug),
     CONSTRAINT fk_kartu_pengguna
         FOREIGN KEY (id_user) REFERENCES pengguna_terdaftar (id_user)
         ON DELETE CASCADE ON UPDATE CASCADE
