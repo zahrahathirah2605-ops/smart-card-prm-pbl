@@ -25,42 +25,60 @@ const PublicCard = () => {
   const [card, setCard] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [savedSuccess] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
-  useEffect(() => {
-    let isMounted = true;
-    const loadCard = async () => {
-      setIsLoading(true);
-      setNotFound(false);
-      if (slug) {
-        const serviceCard = await ambilKartuBySlug(slug);
-        if (!isMounted) return;
-        if (serviceCard) {
-          setCard(serviceCard);
+  const loadCard = async () => {
+    setIsLoading(true);
+    setNotFound(false);
+    setErrorMsg('');
+    try {
+      const target = slug || id;
+      const serviceCard = await ambilKartuBySlug(target);
+      if (serviceCard) {
+        setCard(serviceCard);
+      } else if (id && !slug) {
+        const cardData = getCardById(id);
+        if (cardData && cardData.id === id) {
+          setCard(cardData);
         } else {
-          // Cek apakah slug cocok dengan kartu pengguna internal yang sedang login / tersimpan
-          const userCard = getUserCard();
-          if (userCard && userCard.id === slug) {
-            setCard(userCard);
-          } else {
-            setNotFound(true);
-          }
+          setNotFound(true);
         }
       } else {
-        const cardData = getCardById(id);
-        if (isMounted) setCard(cardData);
+        setNotFound(true);
       }
-      if (isMounted) setIsLoading(false);
-    };
+    } catch (err) {
+      setErrorMsg(err.message || 'Gagal memuat data, coba lagi');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
     loadCard();
-    return () => { isMounted = false; };
   }, [id, slug]);
 
   if (isLoading) {
     return (
       <div className="public-card-page" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
         <p>Memuat kartu nama digital...</p>
+      </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <div className="public-card-page">
+        <PublicNavbar active="cari" hideScanAction={true} />
+        <div className="card-main-content" style={{ textAlign: 'center', padding: '4rem 1.5rem', maxWidth: '560px', margin: '0 auto' }}>
+          <h1 className="page-title" style={{ color: '#dc2626', marginBottom: '0.75rem' }}>Gagal memuat data, coba lagi</h1>
+          <p className="page-subtitle" style={{ marginBottom: '2rem' }}>{errorMsg}</p>
+          <button type="button" className="btn-primary-action" onClick={loadCard}>
+            Coba Lagi
+          </button>
+        </div>
+        <Footer />
       </div>
     );
   }
@@ -286,28 +304,6 @@ const PublicCard = () => {
                 >
                   📅 Schedule Appointment (PRM)
                 </button>
-                {/* Save Contact: ONLY shown for visitors / external guests, NOT for self registered user */}
-                {!isSelf && (
-                  <button
-                    className="btn-accent-appointment"
-                    onClick={() => navigate(`/janji-temu/${card.id || id}`)}
-                  >
-                    <CalendarMonthIcon sx={{ fontSize: 18 }} />
-                    <span>Schedule Appointment (PRM)</span>
-                  </button>
-                )}
-
-                {/* Shortcut to edit card details for card owner */}
-                {isSelf && (
-                  <button
-                    className="btn-outline-action edit-shortcut"
-                    onClick={() => navigate('/kartu-nama')}
-                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem' }}
-                  >
-                    <EditIcon sx={{ fontSize: 18 }} />
-                    <span>Edit My Card Details</span>
-                  </button>
-                )}
               </div>
 
               {savedSuccess && (

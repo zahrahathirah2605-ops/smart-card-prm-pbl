@@ -2,22 +2,38 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AdminNavbar from './AdminNavbar';
 import Footer from '../Footer/Footer';
-import { getAdminStatistics, getActivityLogs } from '../../utils/adminStorage';
+import { getActivityLogs } from '../../utils/adminStorage';
+import { getAdminStatisticsApi } from '../../services/adminService';
 import './AdminHome.css';
 
 const AdminHome = () => {
   const navigate = useNavigate();
-  const [stats, setStats] = useState(() => getAdminStatistics());
+  const [stats, setStats] = useState({
+    totalPengguna: 0,
+    penggunaAktif: 0,
+    penggunaNonaktif: 0,
+    totalKartuDigital: 0,
+    totalInteraksiPRM: 0,
+    totalAktivitas: 0,
+  });
   const [recentLogs, setRecentLogs] = useState(() => getActivityLogs().slice(0, 3));
 
   useEffect(() => {
-    const handleStorageChange = () => {
-      setStats(getAdminStatistics());
-      setRecentLogs(getActivityLogs().slice(0, 3));
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+    let isMounted = true;
+    getAdminStatisticsApi()
+      .then((data) => {
+        if (isMounted && data) setStats(data);
+      })
+      .catch((err) => {
+        if (err.status === 401) {
+          localStorage.removeItem('smart_card_token');
+          localStorage.removeItem('smart_card_logged_role');
+          navigate('/login');
+        }
+      });
+    setRecentLogs(getActivityLogs().slice(0, 3));
+    return () => { isMounted = false; };
+  }, [navigate]);
 
   return (
     <div className="admin-home-wrapper">

@@ -8,8 +8,9 @@ import { Navigate, useNavigate } from 'react-router-dom';
 const ProtectedRoute = ({ children, allowedRoles = ['user', 'admin'] }) => {
   const navigate = useNavigate();
   const loggedRole = localStorage.getItem('smart_card_logged_role');
+  const token = localStorage.getItem('smart_card_token');
 
-  if (!loggedRole) {
+  if (!loggedRole || !token) {
     // Belum login: arahkan ke halaman login
     return <Navigate to="/login" replace />;
   }

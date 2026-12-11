@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import AdminNavbar from './AdminNavbar';
 import Footer from '../Footer/Footer';
 import {
-  getAdminUsers,
-  toggleUserStatus,
-  deleteAdminUser
-} from '../../utils/adminStorage';
-import { perbaruiPengguna } from '../../services/kartuService';
+  getAdminUsersApi,
+  createAdminUserApi,
+  updateAdminUserApi,
+  deleteAdminUserApi
+} from '../../services/adminService';
 
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
@@ -16,7 +16,7 @@ import './AdminPengguna.css';
 
 const AdminPengguna = () => {
   const navigate = useNavigate();
-  const [users, setUsers] = useState(() => getAdminUsers());
+  const [users, setUsers] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL'); // 'ALL' | 'Active' | 'Inactive'
 
@@ -39,15 +39,48 @@ const AdminPengguna = () => {
   const [editingUser, setEditingUser] = useState(null);
   const [notification, setNotification] = useState(null);
   const [alertModal, setAlertModal] = useState(null);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
-  const loadUsers = () => {
-    setUsers(getAdminUsers());
+  const handleApiError = (err, fallbackMsg) => {
+    if (err.status === 401) {
+      localStorage.removeItem('smart_card_token');
+      localStorage.removeItem('smart_card_logged_role');
+      navigate('/login');
+      return;
+    }
+    if (err.status === 403) {
+      showAlertModal('Tidak Diizinkan', 'Anda tidak memiliki izin Administrator.', 'error');
+      return;
+    }
+    showAlertModal('Terjadi Kesalahan', err.message || fallbackMsg, 'error');
+  };
+
+  const loadUsers = async () => {
+    setIsLoadingUsers(true);
+    setFetchError('');
+    try {
+      const data = await getAdminUsersApi();
+      setUsers(data);
+    } catch (err) {
+      if (err.status === 401) {
+        localStorage.removeItem('smart_card_token');
+        localStorage.removeItem('smart_card_logged_role');
+        navigate('/login');
+        return;
+      }
+      if (err.status === 403) {
+        setFetchError('Tidak diizinkan: Anda tidak memiliki akses Administrator.');
+      } else {
+        setFetchError(err.message || 'Gagal memuat daftar pengguna dari database.');
+      }
+    } finally {
+      setIsLoadingUsers(false);
+    }
   };
 
   useEffect(() => {
-    const handleStorageChange = () => loadUsers();
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    loadUsers();
   }, []);
 
   const showAlertModal = (title, message, type = 'error') => {
@@ -61,17 +94,20 @@ const AdminPengguna = () => {
   };
 
   // Toggle user active / inactive status (FR-13)
-  const handleToggleStatus = (user) => {
-    const updated = toggleUserStatus(user.id);
-    if (updated) {
-      loadUsers();
-      const statusText = updated.status === 'Aktif' ? 'reactivated' : 'deactivated';
-      showToast(`Account access for ${updated.namaLengkap} has been successfully ${statusText}!`, updated.status === 'Aktif' ? 'success' : 'warning');
+  const handleToggleStatus = async (user) => {
+    const nextStatus = user.status === 'Aktif' ? 'Nonaktif' : 'Aktif';
+    try {
+      await updateAdminUserApi(user.id, { ...user, status: nextStatus });
+      await loadUsers();
+      const statusText = nextStatus === 'Aktif' ? 'reactivated' : 'deactivated';
+      showToast(`Account access for ${user.namaLengkap} has been successfully ${statusText}!`, nextStatus === 'Aktif' ? 'success' : 'warning');
+    } catch (err) {
+      handleApiError(err, 'Gagal mengubah status akun.');
     }
   };
 
   // Handle Submit Add User
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
     const cleanEmail = addFormData.email ? addFormData.email.trim().toLowerCase() : '';
     const cleanNimNik = addFormData.nimNik ? addFormData.nimNik.trim() : '';
@@ -87,31 +123,20 @@ const AdminPengguna = () => {
       return;
     }
 
-    const existingUsers = getAdminUsers();
-    const isDuplicate = existingUsers.some(u => u.email && u.email.trim().toLowerCase() === cleanEmail);
-    if (isDuplicate) {
-      showAlertModal('Duplicate Email Detected', `The email "${cleanEmail}" is already registered in the system! Please use a different email address.`, 'error');
-      return;
-    }
-
-    const isNimDuplicate = existingUsers.some(u => u.nimNik && u.nimNik.trim().toLowerCase() === cleanNimNik.toLowerCase());
-    if (isNimDuplicate) {
-      showAlertModal('Duplicate NIK/NIM Detected', `The NIK/NIM "${cleanNimNik}" is already registered in the system! Each user must have a unique campus identity number.`, 'error');
-      return;
-    }
-
     const payload = {
       ...addFormData,
-      namaLengkap: addFormData.namaLengkap.trim(),
-      nimNik: addFormData.nimNik.trim(),
+      namaLengkap: cleanNama,
+      email: cleanEmail,
+      password: cleanNimNik,
+      nimNik: cleanNimNik,
       instansi: addFormData.instansi.trim() || 'Politeknik Negeri Batam',
       jabatan: addFormData.jabatan.trim() || 'Academic Staff',
       telepon: addFormData.telepon.trim() || '-'
     };
 
-    const created = addAdminUser(payload);
-    if (created) {
-      loadUsers();
+    try {
+      const created = await createAdminUserApi(payload);
+      await loadUsers();
       setIsAdding(false);
       setAddFormData({
         namaLengkap: '',
@@ -123,7 +148,9 @@ const AdminPengguna = () => {
         telepon: '',
         status: 'Aktif'
       });
-      showToast(`Account ${created.namaLengkap} (${created.email}) added successfully and is ready to log in!`, 'success');
+      showToast(`Account ${created.namaLengkap} (${created.email}) added successfully!`, 'success');
+    } catch (err) {
+      handleApiError(err, 'Gagal menambahkan pengguna.');
     }
   };
 
@@ -134,24 +161,30 @@ const AdminPengguna = () => {
   };
 
   // Handle Edit Submit
-  const handleEditSubmit = (e) => {
+  const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editingUser) return;
-    const updated = perbaruiPengguna(editingUser.id, editingUser);
-    if (updated) {
-      loadUsers();
+    try {
+      await updateAdminUserApi(editingUser.id, editingUser);
+      await loadUsers();
       setIsEditModalOpen(false);
       setEditingUser(null);
-      showToast(`User data for ${updated.namaLengkap} updated successfully!`, 'success');
+      showToast(`User data for ${editingUser.namaLengkap} updated successfully!`, 'success');
+    } catch (err) {
+      handleApiError(err, 'Gagal memperbarui data pengguna.');
     }
   };
 
   // Handle Delete User
-  const handleDeleteUser = (user) => {
+  const handleDeleteUser = async (user) => {
     if (window.confirm(`Are you sure you want to delete the account for ${user.namaLengkap}?`)) {
-      deleteAdminUser(user.id);
-      loadUsers();
-      showToast(`Account ${user.namaLengkap} has been removed from the system.`, 'warning');
+      try {
+        await deleteAdminUserApi(user.id);
+        await loadUsers();
+        showToast(`Account ${user.namaLengkap} has been removed from the system.`, 'warning');
+      } catch (err) {
+        handleApiError(err, 'Gagal menghapus akun pengguna.');
+      }
     }
   };
 
@@ -459,10 +492,30 @@ const AdminPengguna = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredUsers.length === 0 ? (
+                  {isLoadingUsers ? (
                     <tr>
                       <td colSpan="7" className="table-empty-state">
-                        No users match the search criteria.
+                        Memuat daftar pengguna dari database...
+                      </td>
+                    </tr>
+                  ) : fetchError ? (
+                    <tr>
+                      <td colSpan="7" className="table-empty-state" style={{ color: '#dc2626' }}>
+                        <p style={{ margin: '0 0 0.75rem', fontWeight: 600 }}>Gagal memuat data, coba lagi</p>
+                        <p style={{ margin: '0 0 1rem', fontSize: '0.85rem' }}>{fetchError}</p>
+                        <button
+                          type="button"
+                          onClick={loadUsers}
+                          style={{ padding: '0.5rem 1.2rem', borderRadius: '999px', border: 'none', background: '#12417D', color: '#fff', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          Coba Lagi
+                        </button>
+                      </td>
+                    </tr>
+                  ) : filteredUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan="7" className="table-empty-state">
+                        {users.length === 0 ? 'Belum ada pengguna.' : 'No users match the search criteria.'}
                       </td>
                     </tr>
                   ) : (

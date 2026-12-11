@@ -1,0 +1,490 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
+const db = require('./db');
+const { verifikasiToken, hanyaAdmin } = require('./middleware/auth');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 menit
+  max: 10, // Maksimal 10 percobaan per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Terlalu banyak percobaan login. Silakan coba lagi dalam 15 menit.' }
+});
+
+// Endpoint login internal (email + password)
+app.post('/api/login', loginLimiter, async (req, res) => {
+  try {
+    const { email, password } = req.body || {};
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email dan kata sandi wajib diisi.' });
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    const [rows] = await db.query(
+      `SELECT u.id_user, u.email, u.password, u.role, p.nama, p.status_akun
+       FROM users u
+       LEFT JOIN pengguna_terdaftar p ON u.id_user = p.id_user
+       WHERE LOWER(u.email) = ?
+       LIMIT 1`,
+      [cleanEmail]
+    );
+
+    if (!rows || rows.length === 0) {
+      return res.status(401).json({ error: 'Email atau kata sandi salah' });
+    }
+
+    const user = rows[0];
+    const isMatch = await bcrypt.compare(String(password), user.password || '');
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Email atau kata sandi salah' });
+    }
+
+    if (user.status_akun === 'Nonaktif') {
+      return res.status(403).json({ error: 'Akun Anda dinonaktifkan oleh Administrator.' });
+    }
+
+    const token = jwt.sign(
+      { id_user: user.id_user, email: user.email, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRES_IN || '1d' }
+    );
+
+    res.json({
+      token,
+      user: {
+        id_user: user.id_user,
+        email: user.email,
+        role: user.role,
+        nama: user.nama || (user.role === 'admin' ? 'Administrator' : user.email),
+        status_akun: user.status_akun || 'Aktif'
+      }
+    });
+  } catch (err) {
+    console.error('Error POST /api/login:', err);
+    res.status(500).json({ error: 'Terjadi kesalahan pada server saat login.' });
+  }
+});
+
+// Endpoint tes: memastikan server dan database terhubung
+app.get('/api/tes-db', async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT 1 AS ok');
+    res.json({ status: 'terhubung', rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Gagal terhubung ke database' });
+  }
+});
+
+// Endpoint publik: cari kartu pegawai/dosen yang tampil_publik = 1 (tanpa data sensitif)
+app.get('/api/publik/kartu', async (req, res) => {
+  try {
+    const cari = (req.query.cari || '').trim();
+    const like = `%${cari}%`;
+    const [rows] = await db.query(
+      `SELECT id_kartu, slug, nama_lengkap, jabatan, instansi, foto, tampil_publik
+       FROM kartu_nama_digital
+       WHERE tampil_publik = 1
+         AND (? = '' OR nama_lengkap LIKE ? OR instansi LIKE ? OR jabatan LIKE ?)
+       ORDER BY nama_lengkap ASC`,
+      [cari, like, like, like]
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error('Error GET /api/publik/kartu:', err);
+    res.status(500).json({ error: 'Gagal memuat daftar kartu' });
+  }
+});
+
+// Endpoint publik: ambil detail satu kartu berdasarkan slug (hanya tampil_publik = 1, tanpa email/telepon/password)
+app.get('/api/publik/kartu/:slug', async (req, res) => {
+  try {
+    const { slug } = req.params;
+    const [rows] = await db.query(
+      `SELECT id_kartu, slug, nama_lengkap, jabatan, instansi, foto, tampil_publik
+       FROM kartu_nama_digital
+       WHERE slug = ? AND tampil_publik = 1
+       LIMIT 1`,
+      [slug]
+    );
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ error: 'Kartu tidak ditemukan' });
+    }
+    res.json(rows[0]);
+  } catch (err) {
+    console.error('Error GET /api/publik/kartu/:slug:', err);
+    res.status(500).json({ error: 'Gagal memuat detail kartu' });
+  }
+});
+
+// Endpoint internal: ambil kartu milik pengguna yang sedang login
+app.get('/api/kartu-saya', verifikasiToken, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT id_kartu, id_user, slug, nama_lengkap, jabatan, instansi, email, nomor_telepon, foto, tautan_media_sosial, tampil_publik
+       FROM kartu_nama_digital
+       WHERE id_user = ?
+       LIMIT 1`,
+      [req.user.id_user]
+    );
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ error: 'Kartu belum tersedia' });
+    }
+    const r = rows[0];
+    res.json({
+      id: r.slug || String(r.id_kartu),
+      slug: r.slug || String(r.id_kartu),
+      namaLengkap: r.nama_lengkap || '',
+      jabatan: r.jabatan || '',
+      instansi: r.instansi || '',
+      email: r.email || '',
+      telepon: r.nomor_telepon || '',
+      photoUrl: r.foto || '',
+      tampilPublik: Boolean(r.tampil_publik),
+      linkedin: r.tautan_media_sosial || '',
+    });
+  } catch (err) {
+    console.error('Error GET /api/kartu-saya:', err);
+    res.status(500).json({ error: 'Gagal memuat kartu saya' });
+  }
+});
+
+// Endpoint internal: simpan perubahan kartu milik pengguna yang sedang login (hanya milik req.user.id_user)
+app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
+  try {
+    const { namaLengkap, jabatan, instansi, email, telepon, photoUrl, linkedin, tampilPublik } = req.body || {};
+    const cleanNama = String(namaLengkap || '').trim();
+    if (!cleanNama) {
+      return res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
+    }
+    const newSlug = slugify(cleanNama) || `kartu-${req.user.id_user}`;
+    const tampil = tampilPublik === false ? 0 : 1;
+
+    await db.query(
+      `UPDATE kartu_nama_digital
+       SET slug = ?, nama_lengkap = ?, jabatan = ?, instansi = ?, email = ?, nomor_telepon = ?, foto = ?, tautan_media_sosial = ?, tampil_publik = ?, status_kartu = 'Lengkap'
+       WHERE id_user = ?`,
+      [
+        newSlug,
+        cleanNama,
+        jabatan || '',
+        instansi || '',
+        email || '',
+        telepon || '',
+        photoUrl || '',
+        linkedin || '',
+        tampil,
+        req.user.id_user,
+      ]
+    );
+
+    res.json({
+      id: newSlug,
+      slug: newSlug,
+      namaLengkap: cleanNama,
+      jabatan: jabatan || '',
+      instansi: instansi || '',
+      email: email || '',
+      telepon: telepon || '',
+      photoUrl: photoUrl || '',
+      linkedin: linkedin || '',
+      tampilPublik: Boolean(tampil),
+    });
+  } catch (err) {
+    console.error('Error PUT /api/kartu-saya:', err);
+    res.status(500).json({ error: 'Gagal menyimpan kartu saya' });
+  }
+});
+
+// =====================================================================
+// ENDPOINT ADMIN (Dilindungi verifikasiToken & hanyaAdmin)
+// =====================================================================
+
+const slugify = (text = '') =>
+  String(text)
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+// Pemeta satu tempat untuk entitas Pengguna Admin (DB -> properti Frontend)
+const mapAdminUserRow = (row) => ({
+  id: String(row.id_user),
+  namaLengkap: row.nama || row.email,
+  email: row.email,
+  nimNik: row.nim_nik || '-',
+  telepon: row.nomor_telepon || '-',
+  role: row.role === 'admin' ? 'Admin' : 'Pengguna',
+  status: row.status_akun === 'Nonaktif' ? 'Nonaktif' : 'Aktif',
+  instansi: row.instansi || 'Politeknik Negeri Batam',
+  jabatan: row.jabatan || 'Staf Akademik',
+  cardId: row.slug || '',
+  tanggalDibuat: row.tanggal_dibuat
+    ? new Date(row.tanggal_dibuat).toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    : '-',
+});
+
+// GET /api/admin/statistik
+app.get('/api/admin/statistik', verifikasiToken, hanyaAdmin, async (req, res) => {
+  try {
+    const [[userStats]] = await db.query(
+      `SELECT COUNT(*) AS totalPengguna,
+              SUM(CASE WHEN p.status_akun = 'Aktif' THEN 1 ELSE 0 END) AS penggunaAktif,
+              SUM(CASE WHEN p.status_akun = 'Nonaktif' THEN 1 ELSE 0 END) AS penggunaNonaktif
+       FROM users u
+       LEFT JOIN pengguna_terdaftar p ON u.id_user = p.id_user`
+    );
+    const [[cardStats]] = await db.query(`SELECT COUNT(*) AS totalKartuDigital FROM kartu_nama_digital`);
+    const [[prmStats]] = await db.query(`SELECT COUNT(*) AS totalInteraksiPRM FROM janji_pertemuan`);
+
+    res.json({
+      totalPengguna: Number(userStats.totalPengguna || 0),
+      penggunaAktif: Number(userStats.penggunaAktif || 0),
+      penggunaNonaktif: Number(userStats.penggunaNonaktif || 0),
+      totalKartuDigital: Number(cardStats.totalKartuDigital || 0),
+      totalInteraksiPRM: Number(prmStats.totalInteraksiPRM || 0),
+      totalAktivitas: 0,
+    });
+  } catch (err) {
+    console.error('Error GET /api/admin/statistik:', err);
+    res.status(500).json({ error: 'Gagal memuat statistik admin.' });
+  }
+});
+
+// GET /api/admin/pengguna (daftar pengguna, pencarian opsional, tanpa password)
+app.get('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) => {
+  try {
+    const cari = (req.query.cari || '').trim();
+    const like = `%${cari}%`;
+    const [rows] = await db.query(
+      `SELECT u.id_user, u.email, u.role,
+              p.nama, p.nim_nik, p.nomor_telepon, p.status_akun,
+              k.slug, k.jabatan, k.instansi, k.tanggal_dibuat
+       FROM users u
+       LEFT JOIN pengguna_terdaftar p ON u.id_user = p.id_user
+       LEFT JOIN kartu_nama_digital k ON u.id_user = k.id_user
+       WHERE (? = '' OR u.email LIKE ? OR p.nama LIKE ? OR p.nim_nik LIKE ? OR k.instansi LIKE ?)
+       ORDER BY u.id_user DESC`,
+      [cari, like, like, like, like]
+    );
+    res.json(rows.map(mapAdminUserRow));
+  } catch (err) {
+    console.error('Error GET /api/admin/pengguna:', err);
+    res.status(500).json({ error: 'Gagal memuat daftar pengguna' });
+  }
+});
+
+// POST /api/admin/pengguna (buat akun baru + baris kartu di kartu_nama_digital)
+app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) => {
+  try {
+    const { namaLengkap, email, password, nimNik, role, instansi, jabatan, telepon, status } = req.body || {};
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanNama = String(namaLengkap || '').trim();
+    const rawPassword = String(password || nimNik || '').trim();
+
+    if (!cleanEmail || !cleanNama || !rawPassword) {
+      return res.status(400).json({ error: 'Nama lengkap, email, dan kata sandi wajib diisi.' });
+    }
+    if (rawPassword.length < 6) {
+      return res.status(400).json({ error: 'Kata sandi minimal 6 karakter.' });
+    }
+
+    const [existing] = await db.query(
+      `SELECT id_user FROM users WHERE LOWER(email) = ? LIMIT 1`,
+      [cleanEmail]
+    );
+    if (existing.length > 0) {
+      return res.status(409).json({ error: `Email "${cleanEmail}" sudah terdaftar.` });
+    }
+
+    const cleanNimNik = nimNik ? String(nimNik).trim() : null;
+    if (cleanNimNik) {
+      const [nimCheck] = await db.query(
+        `SELECT id_user FROM pengguna_terdaftar WHERE nim_nik = ? LIMIT 1`,
+        [cleanNimNik]
+      );
+      if (nimCheck.length > 0) {
+        return res.status(409).json({ error: `NIM/NIK "${cleanNimNik}" sudah terdaftar.` });
+      }
+    }
+
+    const hashedPassword = await bcrypt.hash(rawPassword, 10);
+    const dbRole = role === 'Admin' || role === 'admin' ? 'admin' : 'pengguna';
+    const dbStatus = status === 'Nonaktif' ? 'Nonaktif' : 'Aktif';
+    const cleanInstansi = String(instansi || 'Politeknik Negeri Batam').trim();
+    const cleanJabatan = String(jabatan || 'Staf Akademik').trim();
+    const cleanTelepon = String(telepon || '-').trim();
+
+    const [userResult] = await db.query(
+      `INSERT INTO users (email, password, role) VALUES (?, ?, ?)`,
+      [cleanEmail, hashedPassword, dbRole]
+    );
+    const newUserId = userResult.insertId;
+
+    await db.query(
+      `INSERT INTO pengguna_terdaftar (id_user, nama, nim_nik, nomor_telepon, status_akun) VALUES (?, ?, ?, ?, ?)`,
+      [newUserId, cleanNama, cleanNimNik, cleanTelepon, dbStatus]
+    );
+
+    const baseSlug = slugify(cleanNama) || `kartu-${newUserId}`;
+    const [slugCheck] = await db.query(
+      `SELECT id_kartu FROM kartu_nama_digital WHERE slug = ? LIMIT 1`,
+      [baseSlug]
+    );
+    const finalSlug = slugCheck.length > 0 ? `${baseSlug}-${newUserId}` : baseSlug;
+
+    await db.query(
+      `INSERT INTO kartu_nama_digital (id_user, slug, nama_lengkap, jabatan, instansi, email, nomor_telepon, status_kartu, tampil_publik)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'Belum Lengkap', 1)`,
+      [newUserId, finalSlug, cleanNama, cleanJabatan, cleanInstansi, cleanEmail, cleanTelepon]
+    );
+
+    res.status(201).json(
+      mapAdminUserRow({
+        id_user: newUserId,
+        email: cleanEmail,
+        role: dbRole,
+        nama: cleanNama,
+        nim_nik: cleanNimNik,
+        nomor_telepon: cleanTelepon,
+        status_akun: dbStatus,
+        slug: finalSlug,
+        jabatan: cleanJabatan,
+        instansi: cleanInstansi,
+        tanggal_dibuat: new Date(),
+      })
+    );
+  } catch (err) {
+    console.error('Error POST /api/admin/pengguna:', err);
+    res.status(500).json({ error: 'Gagal menambahkan pengguna baru.' });
+  }
+});
+
+// PUT /api/admin/pengguna/:id (ubah data/peran/status; password hanya diubah jika diisi)
+app.put('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, res) => {
+  try {
+    const targetId = Number(req.params.id);
+    const { namaLengkap, email, password, role, instansi, jabatan, telepon, status } = req.body || {};
+
+    const [targetRows] = await db.query(
+      `SELECT id_user, role FROM users WHERE id_user = ? LIMIT 1`,
+      [targetId]
+    );
+    if (targetRows.length === 0) {
+      return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+    }
+
+    const dbRole = role === 'Admin' || role === 'admin' ? 'admin' : 'pengguna';
+    const dbStatus = status === 'Nonaktif' ? 'Nonaktif' : 'Aktif';
+
+    // Cegah admin menonaktifkan atau menurunkan peran dirinya sendiri / admin terakhir
+    if (targetRows[0].role === 'admin' && (dbStatus === 'Nonaktif' || dbRole !== 'admin')) {
+      if (req.user.id_user === targetId) {
+        return res.status(400).json({ error: 'Admin tidak dapat menonaktifkan atau mengubah peran dirinya sendiri.' });
+      }
+      const [adminCount] = await db.query(
+        `SELECT COUNT(*) AS total FROM users WHERE role = 'admin'`
+      );
+      if (adminCount[0].total <= 1) {
+        return res.status(400).json({ error: 'Tidak dapat menonaktifkan atau menurunkan admin terakhir.' });
+      }
+    }
+
+    const cleanEmail = email ? String(email).trim().toLowerCase() : undefined;
+    if (password && String(password).trim().length > 0) {
+      const hashed = await bcrypt.hash(String(password).trim(), 10);
+      await db.query(
+        `UPDATE users SET email = COALESCE(?, email), role = ?, password = ? WHERE id_user = ?`,
+        [cleanEmail, dbRole, hashed, targetId]
+      );
+    } else {
+      await db.query(
+        `UPDATE users SET email = COALESCE(?, email), role = ? WHERE id_user = ?`,
+        [cleanEmail, dbRole, targetId]
+      );
+    }
+
+    await db.query(
+      `UPDATE pengguna_terdaftar
+       SET nama = COALESCE(?, nama),
+           nomor_telepon = COALESCE(?, nomor_telepon),
+           status_akun = ?
+       WHERE id_user = ?`,
+      [namaLengkap ? String(namaLengkap).trim() : null, telepon || null, dbStatus, targetId]
+    );
+
+    await db.query(
+      `UPDATE kartu_nama_digital
+       SET nama_lengkap = COALESCE(?, nama_lengkap),
+           jabatan = COALESCE(?, jabatan),
+           instansi = COALESCE(?, instansi),
+           email = COALESCE(?, email),
+           nomor_telepon = COALESCE(?, nomor_telepon)
+       WHERE id_user = ?`,
+      [
+        namaLengkap ? String(namaLengkap).trim() : null,
+        jabatan || null,
+        instansi || null,
+        cleanEmail || null,
+        telepon || null,
+        targetId
+      ]
+    );
+
+    res.json({ id_user: targetId, email: cleanEmail, role: dbRole, nama: namaLengkap, status_akun: dbStatus });
+  } catch (err) {
+    console.error('Error PUT /api/admin/pengguna/:id:', err);
+    res.status(500).json({ error: 'Gagal memperbarui data pengguna.' });
+  }
+});
+
+// DELETE /api/admin/pengguna/:id (hapus akun; cegah hapus diri sendiri atau admin terakhir)
+app.delete('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, res) => {
+  try {
+    const targetId = Number(req.params.id);
+    if (req.user.id_user === targetId) {
+      return res.status(400).json({ error: 'Admin tidak boleh menghapus dirinya sendiri.' });
+    }
+
+    const [targetRows] = await db.query(
+      `SELECT id_user, role FROM users WHERE id_user = ? LIMIT 1`,
+      [targetId]
+    );
+    if (targetRows.length === 0) {
+      return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+    }
+
+    if (targetRows[0].role === 'admin') {
+      const [adminCount] = await db.query(
+        `SELECT COUNT(*) AS total FROM users WHERE role = 'admin'`
+      );
+      if (adminCount[0].total <= 1) {
+        return res.status(400).json({ error: 'Tidak dapat menghapus admin terakhir.' });
+      }
+    }
+
+    await db.query(`DELETE FROM users WHERE id_user = ?`, [targetId]);
+    res.json({ message: 'Akun pengguna berhasil dihapus.' });
+  } catch (err) {
+    console.error('Error DELETE /api/admin/pengguna/:id:', err);
+    res.status(500).json({ error: 'Gagal menghapus pengguna.' });
+  }
+});
+
+app.listen(process.env.PORT, () => {
+  console.log('Server jalan di port', process.env.PORT);
+});

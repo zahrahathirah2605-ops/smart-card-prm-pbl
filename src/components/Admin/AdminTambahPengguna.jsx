@@ -5,7 +5,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import CloseIcon from '@mui/icons-material/Close';
 import Footer from '../Footer/Footer';
-import { addAdminUser, getAdminUsers } from '../../utils/adminStorage';
+import { createAdminUserApi } from '../../services/adminService';
 import './AdminPengguna.css';
 
 const AdminTambahPengguna = () => {
@@ -34,7 +34,7 @@ const AdminTambahPengguna = () => {
     }, 3500);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const cleanEmail = formData.email ? formData.email.trim().toLowerCase() : '';
     const cleanNimNik = formData.nimNik ? formData.nimNik.trim() : '';
@@ -50,34 +50,37 @@ const AdminTambahPengguna = () => {
       return;
     }
 
-    const existingUsers = getAdminUsers();
-    const isDuplicate = existingUsers.some(u => u.email && u.email.trim().toLowerCase() === cleanEmail);
-    if (isDuplicate) {
-      showAlertModal('Duplicate Email Detected', `The email "${cleanEmail}" is already registered in the system! Please use a different email address.`, 'error');
-      return;
-    }
-
-    const isNimDuplicate = existingUsers.some(u => u.nimNik && u.nimNik.trim().toLowerCase() === cleanNimNik.toLowerCase());
-    if (isNimDuplicate) {
-      showAlertModal('Duplicate NIK/NIM Detected', `The NIK/NIM "${cleanNimNik}" is already registered in the system! Each user must have a unique campus identity number.`, 'error');
-      return;
-    }
-
     const payload = {
       ...formData,
-      namaLengkap: formData.namaLengkap.trim(),
-      nimNik: formData.nimNik.trim(),
+      namaLengkap: cleanNama,
+      email: cleanEmail,
+      password: cleanNimNik,
+      nimNik: cleanNimNik,
       instansi: formData.instansi.trim() || 'Politeknik Negeri Batam',
       jabatan: formData.jabatan.trim() || 'Academic Staff',
       telepon: formData.telepon.trim() || '-'
     };
 
-    const created = addAdminUser(payload);
-    if (created) {
-      showToast(`User account for ${created.namaLengkap} (${created.email}) added successfully and is ready to log in!`, 'success');
-      setTimeout(() => {
-        navigate('/admin/pengguna');
-      }, 1200);
+    try {
+      const created = await createAdminUserApi(payload);
+      if (created) {
+        showToast(`User account for ${created.namaLengkap} (${created.email}) added successfully!`, 'success');
+        setTimeout(() => {
+          navigate('/admin/pengguna');
+        }, 1200);
+      }
+    } catch (err) {
+      if (err.status === 401) {
+        localStorage.removeItem('smart_card_token');
+        localStorage.removeItem('smart_card_logged_role');
+        navigate('/login');
+        return;
+      }
+      if (err.status === 403) {
+        showAlertModal('Tidak Diizinkan', 'Anda tidak memiliki izin Administrator.', 'error');
+        return;
+      }
+      showAlertModal('Gagal Menambahkan Pengguna', err.message || 'Terjadi kesalahan saat menyimpan ke database.', 'error');
     }
   };
 

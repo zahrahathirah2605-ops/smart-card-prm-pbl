@@ -1,6 +1,9 @@
 import { saveAppointment } from '../utils/cardStorage';
 import { getAdminUsers, updateAdminUser } from '../utils/adminStorage';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const slugify = (text = '') =>
@@ -10,40 +13,35 @@ const slugify = (text = '') =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-const mapUserToCard = (u) => {
-  const slug = u.cardId || slugify(u.namaLengkap) || u.id;
+// Pemetaan satu tempat dari kolom database (snake_case) / data tiruan ke properti React
+const mapRowToCard = (row) => {
+  const nama = row.nama_lengkap || row.namaLengkap || row.nama || '';
+  const unit = row.instansi || row.unit || 'Politeknik Negeri Batam';
+  const jabatan = row.jabatan || 'Civitas Akademika';
+  const slug = row.slug || row.cardId || slugify(nama) || String(row.id_kartu || row.id || '');
+  const foto = row.foto || row.photoUrl || row.cardProfile?.photoUrl || '';
+  const tampilPublik =
+    row.tampil_publik !== undefined
+      ? Boolean(row.tampil_publik)
+      : row.tampilPublik !== false;
+
   return {
-    id: u.id,
+    id: row.id_kartu || row.id,
     slug,
-    nama: u.namaLengkap,
-    namaLengkap: u.namaLengkap,
-    jabatan: u.jabatan || 'Civitas Akademika',
-    unit: u.instansi || 'Politeknik Negeri Batam',
-    instansi: u.instansi || 'Politeknik Negeri Batam',
-    foto: u.cardProfile?.photoUrl || '',
-    photoUrl: u.cardProfile?.photoUrl || '',
-    tampilPublik: u.tampilPublik !== false,
-    bio: u.cardProfile?.bio || `${u.namaLengkap} bertugas sebagai ${u.jabatan || 'Civitas Akademika'} di ${u.instansi || 'Politeknik Negeri Batam'}.`,
-    telepon: u.telepon || '',
-    email: u.email || '',
-    linkedin: u.cardProfile?.linkedin || '',
-    instagram: u.cardProfile?.instagram || '',
-    twitterX: u.cardProfile?.twitterX || '',
-    facebook: u.cardProfile?.facebook || '',
-    portofolio: u.cardProfile?.portofolio || '',
+    nama,
+    namaLengkap: nama,
+    jabatan,
+    unit,
+    instansi: unit,
+    foto,
+    photoUrl: foto,
+    tampilPublik,
+    bio: row.bio || row.cardProfile?.bio || `${nama} bertugas sebagai ${jabatan} di ${unit}.`,
   };
 };
 
-/**
- * Mengambil seluruh daftar pengguna/kartu dari satu sumber data (adminStorage).
- */
-export const daftarPengguna = () => {
-  return getAdminUsers();
-};
+export const daftarPengguna = () => getAdminUsers();
 
-/**
- * Memperbarui data pengguna di admin sekaligus menyinkronkan data kartu publiknya.
- */
 export const perbaruiPengguna = (id, data) => {
   const updated = updateAdminUser(id, data);
   if (updated) {
@@ -70,50 +68,97 @@ export const perbaruiPengguna = (id, data) => {
 };
 
 /**
- * Mencari kartu pegawai/dosen yang tampil secara publik (tampilPublik === true).
- * Nantinya akan digantikan oleh: GET /api/publik/kartu?cari=...
+ * Mencari kartu pegawai/dosen yang tampil secara publik (tampil_publik = 1).
+ * Endpoint: GET /api/publik/kartu?cari=...
  */
 export const cariKartu = async (kata = '') => {
-  await delay(250);
-  const query = (kata || '').trim().toLowerCase();
+  const query = (kata || '').trim();
 
-  const users = daftarPengguna();
-  const publicCards = users
-    .filter((u) => u.tampilPublik !== false && u.status !== 'Nonaktif')
-    .map(mapUserToCard);
+  if (USE_MOCK) {
+    await delay(250);
+    const qLower = query.toLowerCase();
+    const publicCards = daftarPengguna()
+      .filter((u) => u.tampilPublik !== false && u.status !== 'Nonaktif')
+      .map(mapRowToCard);
 
-  if (!query) {
-    return publicCards;
+    if (!qLower) return publicCards;
+    return publicCards.filter(
+      (item) =>
+        item.nama.toLowerCase().includes(qLower) ||
+        item.unit.toLowerCase().includes(qLower) ||
+        item.jabatan.toLowerCase().includes(qLower)
+    );
   }
 
-  return publicCards.filter(
-    (item) =>
-      item.nama.toLowerCase().includes(query) ||
-      item.unit.toLowerCase().includes(query) ||
-      item.jabatan.toLowerCase().includes(query)
-  );
+  const res = await fetch(`${API_URL}/publik/kartu?cari=${encodeURIComponent(query)}`);
+  if (!res.ok) {
+    throw new Error('Gagal memuat data, coba lagi');
+  }
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows.map(mapRowToCard) : [];
 };
 
 /**
- * Mengambil detail kartu berdasarkan slug (untuk akses link langsung /kartu/:slug atau QR).
- * Nantinya akan digantikan oleh: GET /api/publik/kartu/:slug
+ * Mengambil detail kartu berdasarkan slug.
+ * Endpoint: GET /api/publik/kartu/:slug
  */
 export const ambilKartuBySlug = async (slug) => {
-  await delay(200);
   if (!slug) return null;
 
-  const normalizedSlug = slug.trim().toLowerCase();
-  const users = daftarPengguna();
-  const foundUser = users.find((u) => {
-    const userSlug = (u.cardId || slugify(u.namaLengkap) || '').toLowerCase();
-    return userSlug === normalizedSlug || (u.id && u.id.toLowerCase() === normalizedSlug);
-  });
-
-  if (foundUser) {
-    return mapUserToCard(foundUser);
+  if (USE_MOCK) {
+    await delay(200);
+    const normalizedSlug = slug.trim().toLowerCase();
+    const foundUser = daftarPengguna().find((u) => {
+      const userSlug = (u.cardId || slugify(u.namaLengkap) || '').toLowerCase();
+      return userSlug === normalizedSlug || (u.id && u.id.toLowerCase() === normalizedSlug);
+    });
+    return foundUser ? mapRowToCard(foundUser) : null;
   }
 
-  return null;
+  const res = await fetch(`${API_URL}/publik/kartu/${encodeURIComponent(slug)}`);
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error('Gagal memuat data, coba lagi');
+  }
+  const row = await res.json();
+  return mapRowToCard(row);
+};
+
+export const ambilKartuSayaApi = async () => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/kartu-saya`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!res.ok) {
+    const err = new Error('Gagal memuat kartu saya');
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+};
+
+export const simpanKartuSayaApi = async (cardData) => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/kartu-saya`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(cardData),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const err = new Error(data.error || 'Gagal menyimpan kartu');
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
 };
 
 /**
