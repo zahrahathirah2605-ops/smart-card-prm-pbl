@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AdminNavbar from './AdminNavbar';
 import Footer from '../Footer/Footer';
+import Pagination from '../Common/Pagination';
 import {
   getAdminUsersApi,
   createAdminUserApi,
@@ -19,6 +20,8 @@ const AdminPengguna = () => {
   const [users, setUsers] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL'); // 'ALL' | 'Active' | 'Inactive'
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
 
   // State to toggle between Table and Add User Form
   const [isAdding, setIsAdding] = useState(false);
@@ -519,7 +522,9 @@ const AdminPengguna = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredUsers.map((user) => (
+                    filteredUsers
+                      .slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+                      .map((user) => (
                       <tr key={user.id} className={user.status === 'Nonaktif' ? 'row-inactive' : ''}>
                         <td>
                           <span className="user-id-badge">{user.id}</span>
@@ -631,6 +636,12 @@ const AdminPengguna = () => {
                   )}
                 </tbody>
               </table>
+              <Pagination
+                currentPage={currentPage}
+                totalItems={filteredUsers.length}
+                itemsPerPage={ITEMS_PER_PAGE}
+                onPageChange={setCurrentPage}
+              />
             </div>
           </div>
         )}

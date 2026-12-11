@@ -1,114 +1,91 @@
 import React from 'react';
-import './Pagination.css';
 
-const Pagination = ({
-  currentPage = 1,
-  totalItems = 0,
-  pageSize = 15,
-  onPageChange
-}) => {
-  const totalPages = Math.ceil(totalItems / pageSize) || 1;
+const Pagination = ({ currentPage, totalItems, itemsPerPage = 10, onPageChange }) => {
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  if (totalPages <= 1) return null;
 
-  if (totalPages <= 1) {
-    return (
-      <div className="prm-pagination-container">
-        <div className="prm-pagination-info">
-          Menampilkan <strong>{totalItems > 0 ? 1 : 0}</strong> - <strong>{totalItems}</strong> dari <strong>{totalItems}</strong> data
-        </div>
-      </div>
-    );
-  }
-
-  const startItem = (currentPage - 1) * pageSize + 1;
-  const endItem = Math.min(currentPage * pageSize, totalItems);
-
-  // Generate page numbers with ellipses
-  const getPageNumbers = () => {
-    const pages = [];
-    const maxVisible = 5;
-
-    if (totalPages <= maxVisible) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      pages.push(1);
-      let leftBound = Math.max(2, currentPage - 1);
-      let rightBound = Math.min(totalPages - 1, currentPage + 1);
-
-      if (currentPage <= 3) {
-        rightBound = 4;
-      }
-      if (currentPage >= totalPages - 2) {
-        leftBound = totalPages - 3;
-      }
-
-      if (leftBound > 2) {
-        pages.push('...');
-      }
-
-      for (let i = leftBound; i <= rightBound; i++) {
-        pages.push(i);
-      }
-
-      if (rightBound < totalPages - 1) {
-        pages.push('...');
-      }
-
-      pages.push(totalPages);
-    }
-    return pages;
-  };
+  const startItem = (currentPage - 1) * itemsPerPage + 1;
+  const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
   return (
-    <div className="prm-pagination-container">
-      <div className="prm-pagination-info">
-        Menampilkan <strong>{startItem}</strong> - <strong>{endItem}</strong> dari <strong>{totalItems}</strong> data (maks. {pageSize} item/halaman)
-      </div>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '0.75rem',
+        padding: '1rem 1.25rem',
+        borderTop: '1px solid #e2e8f0',
+        background: '#ffffff',
+        borderBottomLeftRadius: '16px',
+        borderBottomRightRadius: '16px',
+      }}
+    >
+      <span style={{ fontSize: '0.84rem', color: '#64748b' }}>
+        Showing {startItem}–{endItem} of {totalItems} items
+      </span>
 
-      <div className="prm-pagination-controls">
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
         <button
           type="button"
-          className="prm-page-nav-btn"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          aria-label="Halaman sebelumnya"
-          title="Sebelumnya"
+          style={{
+            padding: '0.4rem 0.85rem',
+            borderRadius: '8px',
+            border: '1px solid #cbd5e1',
+            background: currentPage === 1 ? '#f8fafc' : '#ffffff',
+            color: currentPage === 1 ? '#94a3b8' : '#1e293b',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
+            fontFamily: 'inherit',
+          }}
         >
-          ‹ Sebelumnya
+          ← Prev
         </button>
 
-        <div className="prm-page-numbers">
-          {getPageNumbers().map((page, idx) => {
-            if (page === '...') {
-              return (
-                <span key={`ellipsis-${idx}`} className="prm-page-ellipsis">
-                  •••
-                </span>
-              );
-            }
-            return (
-              <button
-                key={`page-${page}`}
-                type="button"
-                className={`prm-page-num-btn ${currentPage === page ? 'active' : ''}`}
-                onClick={() => onPageChange(page)}
-              >
-                {page}
-              </button>
-            );
-          })}
-        </div>
+        {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((page) => (
+          <button
+            key={page}
+            type="button"
+            onClick={() => onPageChange(page)}
+            style={{
+              minWidth: '32px',
+              height: '32px',
+              padding: '0 0.5rem',
+              borderRadius: '8px',
+              border: page === currentPage ? '1px solid #12417D' : '1px solid #cbd5e1',
+              background: page === currentPage ? '#12417D' : '#ffffff',
+              color: page === currentPage ? '#ffffff' : '#1e293b',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}
+          >
+            {page}
+          </button>
+        ))}
 
         <button
           type="button"
-          className="prm-page-nav-btn"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          aria-label="Halaman berikutnya"
-          title="Berikutnya"
+          style={{
+            padding: '0.4rem 0.85rem',
+            borderRadius: '8px',
+            border: '1px solid #cbd5e1',
+            background: currentPage === totalPages ? '#f8fafc' : '#ffffff',
+            color: currentPage === totalPages ? '#94a3b8' : '#1e293b',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
+            fontFamily: 'inherit',
+          }}
         >
-          Berikutnya ›
+          Next →
         </button>
       </div>
     </div>

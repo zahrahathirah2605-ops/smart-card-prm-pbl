@@ -134,9 +134,12 @@ const Profile = () => {
             <button
               type="button"
               className="btn-outline-profile"
-              onClick={() => navigate('/kartu-nama')}
+              onClick={() => {
+                setPasswordMsg({ type: '', text: '' });
+                setIsPasswordModalOpen(true);
+              }}
             >
-              Manage Business Card →
+              Change Password
             </button>
           </div>
         </div>
@@ -311,25 +314,6 @@ const Profile = () => {
                 </button>
               </div>
             </div>
-
-            {/* Security / Change Password Card */}
-            <div className="profile-section-card">
-              <h3 className="sidebar-card-title">Account Security</h3>
-              <p className="sidebar-card-desc">
-                When initially registered by an admin, your default password is your NIM/NIK. You can update your personal password here.
-              </p>
-              <button
-                type="button"
-                className="btn-full-action"
-                style={{ background: '#0284c7', borderColor: '#0284c7', color: '#fff' }}
-                onClick={() => {
-                  setPasswordMsg({ type: '', text: '' });
-                  setIsPasswordModalOpen(true);
-                }}
-              >
-                Change Password
-              </button>
-            </div>
           </div>
         </div>
 
@@ -366,7 +350,7 @@ const Profile = () => {
                       color: passwordMsg.type === 'success' ? '#166534' : '#991b1b',
                       border: `1px solid ${passwordMsg.type === 'success' ? '#bbf7d0' : '#fecaca'}`
                     }}>
-                      
+
                       {passwordMsg.text}
                     </div>
                   )}
