@@ -9,7 +9,7 @@ export const loginApi = async (email, password) => {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || 'Email atau kata sandi salah');
+    throw new Error(data.error || 'Invalid email or password.');
   }
   return data;
 };

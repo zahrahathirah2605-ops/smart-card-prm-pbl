@@ -16,7 +16,7 @@ const loginLimiter = rateLimit({
   max: 10, // Maksimal 10 percobaan per IP
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Terlalu banyak percobaan login. Silakan coba lagi dalam 15 menit.' }
+  message: { error: 'Too many login attempts. Please try again in 15 minutes.' }
 });
 
 // Endpoint login internal (email + password)
@@ -24,7 +24,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body || {};
     if (!email || !password) {
-      return res.status(400).json({ error: 'Email dan kata sandi wajib diisi.' });
+      return res.status(400).json({ error: 'Email and password are required.' });
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
@@ -38,17 +38,17 @@ app.post('/api/login', loginLimiter, async (req, res) => {
     );
 
     if (!rows || rows.length === 0) {
-      return res.status(401).json({ error: 'Email atau kata sandi salah' });
+      return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
     const user = rows[0];
     const isMatch = await bcrypt.compare(String(password), user.password || '');
     if (!isMatch) {
-      return res.status(401).json({ error: 'Email atau kata sandi salah' });
+      return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
     if (user.status_akun === 'Nonaktif') {
-      return res.status(403).json({ error: 'Akun Anda dinonaktifkan oleh Administrator.' });
+      return res.status(403).json({ error: 'Your account has been deactivated by the Administrator.' });
     }
 
     const token = jwt.sign(

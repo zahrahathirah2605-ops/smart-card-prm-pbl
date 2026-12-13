@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AdminNavbar from './AdminNavbar';
 import Footer from '../Footer/Footer';
+import Pagination from '../Common/Pagination';
 import {
   getActivityLogs,
   addActivityLog,
@@ -26,6 +27,8 @@ const AdminAktivitas = () => {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [logs, setLogs] = useState(() => getActivityLogs());
   const [users, setUsers] = useState(() => getAdminUsers());
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
   const [stats, setStats] = useState(() => getAdminStatistics());
 
   const [searchLog, setSearchLog] = useState('');
@@ -321,7 +324,9 @@ const AdminAktivitas = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredLogs.map((log) => (
+                    filteredLogs
+                    .slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+                    .map((log) => (
                       <tr key={log.id}>
                         <td>
                           <span className="log-id-badge">{log.id}</span>
@@ -363,6 +368,12 @@ const AdminAktivitas = () => {
                   )}
                 </tbody>
               </table>
+              <Pagination
+                currentPage={currentPage}
+                totalItems={filteredLogs.length}
+                itemsPerPage={ITEMS_PER_PAGE}
+                onPageChange={setCurrentPage}
+              />
             </div>
           </div>
         )}
