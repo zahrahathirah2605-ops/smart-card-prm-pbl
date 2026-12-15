@@ -162,18 +162,31 @@ export const simpanKartuSayaApi = async (cardData) => {
 };
 
 /**
- * Mengirim pengajuan janji temu dari pengunjung eksternal.
- * Nantinya akan digantikan oleh: POST /api/janji-temu
+ * Mengirim pengajuan janji temu dari pengunjung eksternal ke database MySQL.
+ * Endpoint: POST /api/janji-temu
  */
 export const kirimJanjiTemu = async (data) => {
-  await delay(300);
-  const payload = {
-    ...data,
-    sumber: data.sumber || 'qr',
-  };
-  const saved = saveAppointment(payload);
-  if (!saved) {
-    throw new Error('Gagal mengirim pengajuan janji temu. Pastikan semua kolom wajib telah diisi.');
+  if (USE_MOCK) {
+    await delay(300);
+    const saved = saveAppointment({ ...data, sumber: data.sumber || 'qr' });
+    if (!saved) {
+      throw new Error('Gagal mengirim pengajuan janji temu. Pastikan semua kolom wajib telah diisi.');
+    }
+    return saved;
   }
-  return saved;
+
+  const res = await fetch(`${API_URL}/janji-temu`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ...data,
+      sumber: data.sumber || 'qr',
+    }),
+  });
+
+  const result = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(result.error || 'Gagal mengirim pengajuan janji temu.');
+  }
+  return result;
 };

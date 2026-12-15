@@ -485,6 +485,121 @@ app.delete('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, r
   }
 });
 
+// =====================================================================
+// ENDPOINT JANJI TEMU (MEET-01: Pengajuan oleh Pengunjung tanpa Login)
+// =====================================================================
+
+const kirimNotifikasiJanjiTemu = async (penerimaUserId, dataJanji) => {
+  // Placeholder service notifikasi internal (siap disambungkan ke email/tabel notifikasi)
+  console.log(
+    `[NOTIFIKASI PRM] Janji temu baru (#${dataJanji.id_janji}) untuk user #${penerimaUserId} pada ${dataJanji.tanggal_pertemuan} ${dataJanji.waktu_pertemuan}`
+  );
+};
+
+app.post('/api/janji-temu', async (req, res) => {
+  try {
+    const {
+      namaLengkap,
+      email,
+      telepon,
+      tanggal,
+      jam,
+      alasan,
+      targetId,
+      tipePertemuan = 'Online',
+      sumber = 'qr',
+    } = req.body || {};
+
+    const cleanNama = String(namaLengkap || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanTelepon = String(telepon || '').trim();
+    const cleanTanggal = String(tanggal || '').trim();
+    const cleanJam = String(jam || '').trim();
+    const cleanAlasan = String(alasan || '').trim();
+    const cleanTarget = String(targetId || '').trim();
+
+    if (!cleanNama || !cleanEmail || !cleanTelepon || !cleanTanggal || !cleanJam || !cleanAlasan || !cleanTarget) {
+      return res.status(400).json({
+        error: 'Semua kolom wajib (nama lengkap, email, nomor telepon, tanggal, jam, alasan, dan tujuan) harus diisi.',
+      });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Format email tidak valid.' });
+    }
+
+    if (cleanTelepon.replace(/\D/g, '').length < 8) {
+      return res.status(400).json({ error: 'Nomor telepon / WhatsApp minimal 8 digit.' });
+    }
+
+    const timeNormalized = cleanJam.length === 5 ? `${cleanJam}:00` : cleanJam;
+    const requestedDateTime = new Date(`${cleanTanggal}T${timeNormalized}`);
+    if (Number.isNaN(requestedDateTime.getTime()) || requestedDateTime < new Date()) {
+      return res.status(400).json({
+        error: 'Tanggal dan waktu pertemuan tidak boleh di masa lalu.',
+      });
+    }
+
+    // Cari pengguna internal tujuan yang berstatus Aktif berdasarkan slug, id_kartu, atau id_user
+    const [targetRows] = await db.query(
+      `SELECT k.id_user, k.nama_lengkap, p.status_akun
+       FROM kartu_nama_digital k
+       INNER JOIN pengguna_terdaftar p ON k.id_user = p.id_user
+       WHERE (k.slug = ? OR CAST(k.id_kartu AS CHAR) = ? OR CAST(k.id_user AS CHAR) = ?)
+         AND p.status_akun = 'Aktif'
+       LIMIT 1`,
+      [cleanTarget, cleanTarget, cleanTarget]
+    );
+
+    if (!targetRows || targetRows.length === 0) {
+      return res.status(404).json({ error: 'Target penerima janji temu tidak ditemukan.' });
+    }
+
+    const targetUser = targetRows[0];
+    const [insertResult] = await db.query(
+      `INSERT INTO janji_pertemuan
+        (id_user, nama_pengunjung, email_pengunjung, nomor_telepon_pengunjung, tanggal_pertemuan, waktu_pertemuan, alasan_pertemuan, status, alasan_keputusan)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'Menunggu Konfirmasi', NULL)`,
+      [
+        targetUser.id_user,
+        cleanNama,
+        cleanEmail,
+        cleanTelepon,
+        cleanTanggal,
+        timeNormalized,
+        cleanAlasan,
+      ]
+    );
+
+    const created = {
+      id: `PRM-${insertResult.insertId}`,
+      id_janji: insertResult.insertId,
+      id_user: targetUser.id_user,
+      tujuan: targetUser.nama_lengkap,
+      pemohon: cleanNama,
+      emailPemohon: cleanEmail,
+      teleponPemohon: cleanTelepon,
+      date: cleanTanggal,
+      jam: timeNormalized,
+      tipePertemuan,
+      sumber,
+      alasanLengkap: cleanAlasan,
+      status: 'Menunggu Konfirmasi',
+    };
+
+    await kirimNotifikasiJanjiTemu(targetUser.id_user, {
+      id_janji: insertResult.insertId,
+      tanggal_pertemuan: cleanTanggal,
+      waktu_pertemuan: timeNormalized,
+    });
+
+    res.status(201).json(created);
+  } catch (err) {
+    console.error('Error POST /api/janji-temu:', err);
+    res.status(500).json({ error: 'Terjadi kesalahan pada server saat menyimpan janji temu.' });
+  }
+});
+
 app.listen(process.env.PORT, () => {
   console.log('Server jalan di port', process.env.PORT);
 });
