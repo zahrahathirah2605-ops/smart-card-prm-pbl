@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
-import { getStoredAppointments } from '../../utils/cardStorage';
+import { ambilJanjiTemuSayaApi } from '../../services/kartuService';
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
@@ -41,10 +41,11 @@ const JadwalPertemuan = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Retrieve appointments from storage
+  // Retrieve appointments from MySQL API
   useEffect(() => {
-    const stored = getStoredAppointments();
-    setAppointments(stored || []);
+    ambilJanjiTemuSayaApi()
+      .then((rows) => setAppointments(Array.isArray(rows) ? rows : []))
+      .catch(() => setAppointments([]));
   }, []);
 
   // Current today condition

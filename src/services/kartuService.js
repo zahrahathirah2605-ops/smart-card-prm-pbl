@@ -36,6 +36,11 @@ const mapRowToCard = (row) => {
     foto,
     photoUrl: foto,
     tampilPublik,
+    instagram: row.instagram || '',
+    twitterX: row.twitter_x || row.twitterX || '',
+    facebook: row.facebook || '',
+    linkedin: row.linkedin || '',
+    portofolio: row.portofolio || '',
     bio: row.bio || row.cardProfile?.bio || `${nama} bertugas sebagai ${jabatan} di ${unit}.`,
   };
 };
@@ -78,7 +83,7 @@ export const cariKartu = async (kata = '') => {
     await delay(250);
     const qLower = query.toLowerCase();
     const publicCards = daftarPengguna()
-      .filter((u) => u.tampilPublik !== false && u.status !== 'Nonaktif')
+      .filter((u) => u.tampilPublik !== false && u.status !== 'Nonaktif' && u.role !== 'Admin' && u.role !== 'admin')
       .map(mapRowToCard);
 
     if (!qLower) return publicCards;
@@ -189,4 +194,38 @@ export const kirimJanjiTemu = async (data) => {
     throw new Error(result.error || 'Gagal mengirim pengajuan janji temu.');
   }
   return result;
+};
+
+export const ambilJanjiTemuSayaApi = async () => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/janji-temu`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!res.ok) {
+    const err = new Error('Gagal memuat daftar janji temu.');
+    err.status = res.status;
+    throw err;
+  }
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : [];
+};
+
+export const perbaruiStatusJanjiTemuApi = async (id, status, alasanRespon = '') => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/janji-temu/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ status, alasanRespon }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Gagal memperbarui status janji temu.');
+  }
+  return res.json();
 };

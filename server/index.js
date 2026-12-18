@@ -84,17 +84,19 @@ app.get('/api/tes-db', async (req, res) => {
   }
 });
 
-// Endpoint publik: cari kartu pegawai/dosen yang tampil_publik = 1 (tanpa data sensitif)
+// Endpoint publik: cari kartu pegawai/dosen yang tampil_publik = 1 & role = 'pengguna' (tanpa Admin & tanpa data sensitif)
 app.get('/api/publik/kartu', async (req, res) => {
   try {
     const cari = (req.query.cari || '').trim();
     const like = `%${cari}%`;
     const [rows] = await db.query(
-      `SELECT id_kartu, slug, nama_lengkap, jabatan, instansi, foto, tampil_publik
-       FROM kartu_nama_digital
-       WHERE tampil_publik = 1
-         AND (? = '' OR nama_lengkap LIKE ? OR instansi LIKE ? OR jabatan LIKE ?)
-       ORDER BY nama_lengkap ASC`,
+      `SELECT k.id_kartu, k.slug, k.nama_lengkap, k.jabatan, k.instansi, k.foto, k.tampil_publik
+       FROM kartu_nama_digital k
+       INNER JOIN users u ON k.id_user = u.id_user
+       WHERE k.tampil_publik = 1
+         AND u.role = 'pengguna'
+         AND (? = '' OR k.nama_lengkap LIKE ? OR k.instansi LIKE ? OR k.jabatan LIKE ?)
+       ORDER BY k.nama_lengkap ASC`,
       [cari, like, like, like]
     );
     res.json(rows);
@@ -104,14 +106,16 @@ app.get('/api/publik/kartu', async (req, res) => {
   }
 });
 
-// Endpoint publik: ambil detail satu kartu berdasarkan slug (hanya tampil_publik = 1, tanpa email/telepon/password)
+// Endpoint publik: ambil detail satu kartu berdasarkan slug (hanya tampil_publik = 1 & role = 'pengguna')
 app.get('/api/publik/kartu/:slug', async (req, res) => {
   try {
     const { slug } = req.params;
     const [rows] = await db.query(
-      `SELECT id_kartu, slug, nama_lengkap, jabatan, instansi, foto, tampil_publik
-       FROM kartu_nama_digital
-       WHERE slug = ? AND tampil_publik = 1
+      `SELECT k.id_kartu, k.slug, k.nama_lengkap, k.jabatan, k.instansi, k.foto, k.tampil_publik,
+              k.instagram, k.twitter_x, k.facebook, k.linkedin, k.portofolio, k.bio
+       FROM kartu_nama_digital k
+       INNER JOIN users u ON k.id_user = u.id_user
+       WHERE k.slug = ? AND k.tampil_publik = 1 AND u.role = 'pengguna'
        LIMIT 1`,
       [slug]
     );
@@ -129,7 +133,8 @@ app.get('/api/publik/kartu/:slug', async (req, res) => {
 app.get('/api/kartu-saya', verifikasiToken, async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT id_kartu, id_user, slug, nama_lengkap, jabatan, instansi, email, nomor_telepon, foto, tautan_media_sosial, tampil_publik
+      `SELECT id_kartu, id_user, slug, nama_lengkap, jabatan, instansi, email, nomor_telepon, foto,
+              instagram, twitter_x, facebook, linkedin, portofolio, bio, tampil_publik
        FROM kartu_nama_digital
        WHERE id_user = ?
        LIMIT 1`,
@@ -149,7 +154,12 @@ app.get('/api/kartu-saya', verifikasiToken, async (req, res) => {
       telepon: r.nomor_telepon || '',
       photoUrl: r.foto || '',
       tampilPublik: Boolean(r.tampil_publik),
-      linkedin: r.tautan_media_sosial || '',
+      instagram: r.instagram || '',
+      twitterX: r.twitter_x || '',
+      facebook: r.facebook || '',
+      linkedin: r.linkedin || '',
+      portofolio: r.portofolio || '',
+      bio: r.bio || '',
     });
   } catch (err) {
     console.error('Error GET /api/kartu-saya:', err);
@@ -160,7 +170,10 @@ app.get('/api/kartu-saya', verifikasiToken, async (req, res) => {
 // Endpoint internal: simpan perubahan kartu milik pengguna yang sedang login (hanya milik req.user.id_user)
 app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
   try {
-    const { namaLengkap, jabatan, instansi, email, telepon, photoUrl, linkedin, tampilPublik } = req.body || {};
+    const {
+      namaLengkap, jabatan, instansi, email, telepon, photoUrl,
+      instagram = '', twitterX = '', facebook = '', linkedin = '', portofolio = '', bio = '', tampilPublik
+    } = req.body || {};
     const cleanNama = String(namaLengkap || '').trim();
     if (!cleanNama) {
       return res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
@@ -170,7 +183,9 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
 
     await db.query(
       `UPDATE kartu_nama_digital
-       SET slug = ?, nama_lengkap = ?, jabatan = ?, instansi = ?, email = ?, nomor_telepon = ?, foto = ?, tautan_media_sosial = ?, tampil_publik = ?, status_kartu = 'Lengkap'
+       SET slug = ?, nama_lengkap = ?, jabatan = ?, instansi = ?, email = ?, nomor_telepon = ?, foto = ?,
+           instagram = ?, twitter_x = ?, facebook = ?, linkedin = ?, portofolio = ?, bio = ?,
+           tampil_publik = ?, status_kartu = 'Lengkap'
        WHERE id_user = ?`,
       [
         newSlug,
@@ -180,7 +195,12 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
         email || '',
         telepon || '',
         photoUrl || '',
-        linkedin || '',
+        instagram,
+        twitterX,
+        facebook,
+        linkedin,
+        portofolio,
+        bio,
         tampil,
         req.user.id_user,
       ]
@@ -195,7 +215,12 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
       email: email || '',
       telepon: telepon || '',
       photoUrl: photoUrl || '',
-      linkedin: linkedin || '',
+      instagram,
+      twitterX,
+      facebook,
+      linkedin,
+      portofolio,
+      bio,
       tampilPublik: Boolean(tampil),
     });
   } catch (err) {
@@ -540,13 +565,15 @@ app.post('/api/janji-temu', async (req, res) => {
       });
     }
 
-    // Cari pengguna internal tujuan yang berstatus Aktif berdasarkan slug, id_kartu, atau id_user
+    // Cari pengguna internal tujuan yang berstatus Aktif & role = 'pengguna' (Admin tidak bisa diajukan janji temu)
     const [targetRows] = await db.query(
       `SELECT k.id_user, k.nama_lengkap, p.status_akun
        FROM kartu_nama_digital k
        INNER JOIN pengguna_terdaftar p ON k.id_user = p.id_user
+       INNER JOIN users u ON k.id_user = u.id_user
        WHERE (k.slug = ? OR CAST(k.id_kartu AS CHAR) = ? OR CAST(k.id_user AS CHAR) = ?)
          AND p.status_akun = 'Aktif'
+         AND u.role = 'pengguna'
        LIMIT 1`,
       [cleanTarget, cleanTarget, cleanTarget]
     );
@@ -597,6 +624,91 @@ app.post('/api/janji-temu', async (req, res) => {
   } catch (err) {
     console.error('Error POST /api/janji-temu:', err);
     res.status(500).json({ error: 'Terjadi kesalahan pada server saat menyimpan janji temu.' });
+  }
+});
+
+const mapJanjiRow = (row) => {
+  const dateStr = row.tanggal_pertemuan instanceof Date
+    ? row.tanggal_pertemuan.toISOString().slice(0, 10)
+    : String(row.tanggal_pertemuan || '').slice(0, 10);
+  const timeStr = String(row.waktu_pertemuan || '').slice(0, 5);
+  const uiStatus =
+    row.status === 'Disetujui'
+      ? 'Accepted'
+      : row.status === 'Ditolak'
+        ? 'Declined'
+        : 'Pending Confirmation';
+  const statusClass =
+    row.status === 'Disetujui'
+      ? 'status-selesai'
+      : row.status === 'Ditolak'
+        ? 'status-ditolak'
+        : 'status-ulang';
+
+  return {
+    id: String(row.id_janji),
+    id_janji: row.id_janji,
+    permintaan: `Appointment request: ${(row.alasan_pertemuan || '').slice(0, 45)}...`,
+    pemohon: row.nama_pengunjung,
+    emailPemohon: row.email_pengunjung,
+    teleponPemohon: row.nomor_telepon_pengunjung,
+    date: dateStr,
+    jam: timeStr,
+    alasanLengkap: row.alasan_pertemuan,
+    status: uiStatus,
+    statusClass,
+    alasanRespon: row.alasan_keputusan || '',
+    createdAt: row.tanggal_pengajuan,
+  };
+};
+
+// GET /api/janji-temu (ambil janji temu masuk milik pengguna yang sedang login)
+app.get('/api/janji-temu', verifikasiToken, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT id_janji, id_user, nama_pengunjung, email_pengunjung, nomor_telepon_pengunjung,
+              tanggal_pertemuan, waktu_pertemuan, alasan_pertemuan, status, alasan_keputusan, tanggal_pengajuan
+       FROM janji_pertemuan
+       WHERE id_user = ?
+       ORDER BY tanggal_pengajuan DESC`,
+      [req.user.id_user]
+    );
+    res.json(rows.map(mapJanjiRow));
+  } catch (err) {
+    console.error('Error GET /api/janji-temu:', err);
+    res.status(500).json({ error: 'Gagal memuat daftar janji temu.' });
+  }
+});
+
+// PATCH /api/janji-temu/:id (terima/tolak janji temu milik pengguna yang sedang login)
+app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
+  try {
+    const idJanji = Number(req.params.id);
+    const { status, alasanRespon } = req.body || {};
+    const dbStatus =
+      status === 'Accepted' || status === 'Disetujui'
+        ? 'Disetujui'
+        : status === 'Declined' || status === 'Ditolak'
+          ? 'Ditolak'
+          : 'Menunggu Konfirmasi';
+
+    const cleanAlasan = String(alasanRespon || '').trim() || (dbStatus === 'Disetujui' ? 'Disetujui' : 'Ditolak');
+
+    const [result] = await db.query(
+      `UPDATE janji_pertemuan
+       SET status = ?, alasan_keputusan = ?
+       WHERE id_janji = ? AND id_user = ?`,
+      [dbStatus, cleanAlasan, idJanji, req.user.id_user]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Janji temu tidak ditemukan.' });
+    }
+
+    res.json({ id: String(idJanji), status, alasanRespon: cleanAlasan });
+  } catch (err) {
+    console.error('Error PATCH /api/janji-temu/:id:', err);
+    res.status(500).json({ error: 'Gagal memperbarui status janji temu.' });
   }
 });
 
