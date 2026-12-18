@@ -117,7 +117,7 @@ const KelolaPRM = () => {
     setAdditionalNote('');
   };
 
-  const handleConfirmDecision = () => {
+  const handleConfirmDecision = async () => {
     if (!selectedItem) return;
     if (!reasonInput.trim()) {
       alert('Please provide a reason / confirmation note so external partners understand the decision.');
@@ -125,52 +125,30 @@ const KelolaPRM = () => {
     }
 
     setIsSendingEmail(true);
-
     const statusText = actionType === 'accept' ? 'Accepted' : 'Declined';
-    const statusLabelId = actionType === 'accept' ? 'Accepted' : 'Declined';
 
-    // Simulate automated email transmission to external partner
-    setTimeout(() => {
-      // Save status update
-      perbaruiStatusJanjiTemuApi(selectedItem.id, statusText, reasonInput).catch(() => {});
+    try {
+      await perbaruiStatusJanjiTemuApi(selectedItem.id, statusText, reasonInput);
+      await loadData();
 
-      // Update local table state
-      setKelolaData(prev => prev.map(item => {
-        if (item.id === selectedItem.id) {
-          return {
-            ...item,
-            status: statusText,
-            statusClass: actionType === 'accept' ? 'status-selesai' : 'status-ditolak',
-            alasanRespon: reasonInput,
-            catatanTambahan: additionalNote,
-            emailNotifikasi: {
-              sentTo: selectedItem.emailPemohon || 'external@partner.com',
-              status: statusText,
-              alasan: reasonInput,
-              sentAt: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-            }
-          };
-        }
-        return item;
-      }));
-
-      setIsSendingEmail(false);
       setIsModalOpen(false);
-
-      // Display email notification banner
       setNotificationBanner({
         type: actionType,
         email: selectedItem.emailPemohon || 'external partner',
         nama: selectedItem.pemohon || selectedItem.pengaju,
-        status: statusLabelId,
+        status: statusText,
         alasan: reasonInput
       });
 
-      // Auto dismiss banner after 7s
       setTimeout(() => {
         setNotificationBanner(null);
       }, 7000);
-    }, 1000);
+    } catch (err) {
+      console.error('Failed to update appointment status:', err);
+      alert(err.message || 'Gagal memperbarui status janji temu di database.');
+    } finally {
+      setIsSendingEmail(false);
+    }
   };
 
   const filteredData = kelolaData.filter(item => {
