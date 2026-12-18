@@ -680,32 +680,46 @@ app.get('/api/janji-temu', verifikasiToken, async (req, res) => {
   }
 });
 
-// PATCH /api/janji-temu/:id (terima/tolak janji temu milik pengguna yang sedang login)
+// PATCH /api/janji-temu/:id (MEET-03: Setuju / Tolak janji temu)
 app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
   try {
     const idJanji = Number(req.params.id);
-    const { status, alasanRespon } = req.body || {};
+    const { status, alasanRespon, alasan_keputusan } = req.body || {};
+
     const dbStatus =
       status === 'Accepted' || status === 'Disetujui'
         ? 'Disetujui'
         : status === 'Declined' || status === 'Ditolak'
           ? 'Ditolak'
-          : 'Menunggu Konfirmasi';
+          : null;
 
-    const cleanAlasan = String(alasanRespon || '').trim() || (dbStatus === 'Disetujui' ? 'Disetujui' : 'Ditolak');
+    if (!dbStatus) {
+      return res.status(400).json({ error: 'Status keputusan harus Disetujui atau Ditolak.' });
+    }
 
-    const [result] = await db.query(
-      `UPDATE janji_pertemuan
-       SET status = ?, alasan_keputusan = ?
-       WHERE id_janji = ? AND id_user = ?`,
+    const [rows] = await db.query(
+      `SELECT id_janji, id_user, status FROM janji_pertemuan WHERE id_janji = ? LIMIT 1`,
+      [idJanji]
+    );
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ error: 'Janji temu tidak ditemukan.' });
+    }
+    if (rows[0].id_user !== req.user.id_user) {
+      return res.status(403).json({ error: 'Anda tidak memiliki izin untuk memproses janji temu ini.' });
+    }
+    if (rows[0].status !== 'Menunggu Konfirmasi') {
+      return res.status(409).json({ error: `Janji temu ini sudah diproses sebelumnya (${rows[0].status}).` });
+    }
+
+    const rawAlasan = alasan_keputusan !== undefined ? alasan_keputusan : alasanRespon;
+    const cleanAlasan = rawAlasan && String(rawAlasan).trim() !== '' ? String(rawAlasan).trim() : null;
+
+    await db.query(
+      `UPDATE janji_pertemuan SET status = ?, alasan_keputusan = ? WHERE id_janji = ? AND id_user = ?`,
       [dbStatus, cleanAlasan, idJanji, req.user.id_user]
     );
 
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Janji temu tidak ditemukan.' });
-    }
-
-    res.json({ id: String(idJanji), status, alasanRespon: cleanAlasan });
+    res.json({ id: String(idJanji), status: dbStatus === 'Disetujui' ? 'Accepted' : 'Declined', alasanRespon: cleanAlasan || '' });
   } catch (err) {
     console.error('Error PATCH /api/janji-temu/:id:', err);
     res.status(500).json({ error: 'Gagal memperbarui status janji temu.' });
