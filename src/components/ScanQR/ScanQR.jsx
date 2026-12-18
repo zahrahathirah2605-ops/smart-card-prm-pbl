@@ -83,6 +83,15 @@ const ScanQR = () => {
 
       {/* Main Content */}
       <div className="scan-main-content">
+        <div style={{ width: '100%', maxWidth: '580px', marginBottom: '1rem', textAlign: 'left' }}>
+          <button
+            type="button"
+            className="btn-back-bubble"
+            onClick={() => navigate('/')}
+          >
+            ← Back to Home
+          </button>
+        </div>
         <h1 className="scan-title">Scan Digital Business Card</h1>
         <p className="scan-subtitle">
           Point your device camera at a partner's Smart Card QR code to view their digital credentials and schedule an appointment.
@@ -140,52 +149,6 @@ const ScanQR = () => {
           <p className="scan-instruction">
             Align the QR code within the target frame to scan
           </p>
-
-          {/* Quick Simulation Options */}
-          <div style={{
-            marginTop: '1.5rem',
-            paddingTop: '1.25rem',
-            borderTop: '1px solid #e2e8f0',
-            width: '100%',
-            textAlign: 'center'
-          }}>
-            <p style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.5px' }}>
-              Instant Test Simulation (No Camera Required):
-            </p>
-            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button
-                onClick={() => handleTestScan('budi-santoso')}
-                style={{
-                  padding: '0.6rem 1rem',
-                  borderRadius: '10px',
-                  border: '1px solid var(--primary, #12417D)',
-                  background: 'var(--primary, #12417D)',
-                  color: '#ffffff',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                Scan Partner: Budi Santoso (CTO)
-              </button>
-
-              <button
-                onClick={() => handleTestScan(currentCard.id || (currentCard.namaLengkap ? currentCard.namaLengkap.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : 'aprillia-bunga'))}
-                style={{
-                  padding: '0.6rem 1rem',
-                  borderRadius: '10px',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#475569',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
-              >
-                Scan: {currentCard.namaLengkap || 'My Digital Card'}
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 

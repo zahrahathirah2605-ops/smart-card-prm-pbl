@@ -36,6 +36,11 @@ const mapRowToCard = (row) => {
     foto,
     photoUrl: foto,
     tampilPublik,
+    instagram: row.instagram || '',
+    twitterX: row.twitter_x || row.twitterX || '',
+    facebook: row.facebook || '',
+    linkedin: row.linkedin || '',
+    portofolio: row.portofolio || '',
     bio: row.bio || row.cardProfile?.bio || `${nama} bertugas sebagai ${jabatan} di ${unit}.`,
   };
 };
@@ -78,7 +83,7 @@ export const cariKartu = async (kata = '') => {
     await delay(250);
     const qLower = query.toLowerCase();
     const publicCards = daftarPengguna()
-      .filter((u) => u.tampilPublik !== false && u.status !== 'Nonaktif')
+      .filter((u) => u.tampilPublik !== false && u.status !== 'Nonaktif' && u.role !== 'Admin' && u.role !== 'admin')
       .map(mapRowToCard);
 
     if (!qLower) return publicCards;

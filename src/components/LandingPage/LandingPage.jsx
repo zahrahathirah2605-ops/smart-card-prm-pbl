@@ -60,7 +60,7 @@ const LandingPage = () => {
                     fontFamily: 'inherit'
                   }}
                 >
-                  Cari Pegawai untuk Janji Temu
+                  Find Staff for Appointment
                 </button>
               </div>
             </div>

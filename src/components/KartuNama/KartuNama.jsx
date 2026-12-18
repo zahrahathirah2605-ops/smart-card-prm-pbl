@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
 import DigitalCardBadge from './DigitalCardBadge';
-import { getUserCard, saveUserCard, exportCardToImage, downloadQRCodeImage } from '../../utils/cardStorage';
+import { getUserCard, saveUserCard, exportCardToImage } from '../../utils/cardStorage';
+import { ambilKartuSayaApi, simpanKartuSayaApi } from '../../services/kartuService';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import SaveIcon from '@mui/icons-material/Save';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
@@ -33,9 +34,10 @@ const KartuNama = () => {
   const [cardId, setCardId] = useState('aprillia-bunga');
 
   useEffect(() => {
-    const existing = getUserCard();
-    if (existing) {
-      setCardId(existing.id || 'aprillia-bunga');
+    let isMounted = true;
+    const applyCard = (existing) => {
+      if (!existing || !isMounted) return;
+      setCardId(existing.id || '');
       setFormData({
         namaLengkap: existing.namaLengkap || '',
         instansi: existing.instansi || '',
@@ -52,7 +54,11 @@ const KartuNama = () => {
       if (existing.photoUrl) {
         setPhotoPreview(existing.photoUrl);
       }
-    }
+    };
+    ambilKartuSayaApi()
+      .then(applyCard)
+      .catch(() => applyCard(getUserCard()));
+    return () => { isMounted = false; };
   }, []);
 
   const handleChange = (e) => {
@@ -79,15 +85,20 @@ const KartuNama = () => {
     ? (formData.namaLengkap.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || cardId)
     : cardId;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const saved = saveUserCard({
+    const payload = {
       ...formData,
       id: computedCardId,
       photoUrl: photoPreview || ''
-    });
-    if (saved?.id) {
-      setCardId(saved.id);
+    };
+    try {
+      const saved = await simpanKartuSayaApi(payload);
+      saveUserCard(saved);
+      if (saved?.id) setCardId(saved.id);
+    } catch {
+      const saved = saveUserCard(payload);
+      if (saved?.id) setCardId(saved.id);
     }
     setSaveSuccess(true);
     setTimeout(() => {

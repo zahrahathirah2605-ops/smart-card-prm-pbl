@@ -46,7 +46,7 @@ const CariPegawai = () => {
         }
       } catch (err) {
         if (isMounted) {
-          setErrorMsg('Terjadi kesalahan saat memuat daftar pegawai/dosen. Silakan coba lagi.');
+          setErrorMsg('Failed to load faculty & staff directory. Please try again.');
         }
       } finally {
         if (isMounted) {
@@ -77,16 +77,26 @@ const CariPegawai = () => {
       <PublicNavbar active="cari" />
 
       <main className="cari-main-content">
+        <div style={{ marginBottom: '1.25rem' }}>
+          <button
+            type="button"
+            className="btn-back-bubble"
+            onClick={() => navigate('/')}
+          >
+            ← Back to Home
+          </button>
+        </div>
+
         <div className="cari-header-box">
-          <span className="cari-badge">Direktori Publik Polibatam</span>
-          <h1 className="cari-title">Cari Pegawai / Dosen</h1>
+          <span className="cari-badge">Polibatam Public Directory</span>
+          <h1 className="cari-title">Find Faculty &amp; Staff</h1>
           <p className="cari-subtitle">
-            Temukan pegawai atau dosen Politeknik Negeri Batam untuk melihat profil kartu nama digital dan mengajukan janji temu tanpa perlu login.
+            Search Politeknik Negeri Batam faculty or staff to view their digital business card profile and request an appointment without logging in.
           </p>
 
           <div className="cari-search-wrapper">
             <label htmlFor="cari-pegawai-input" className="cari-label">
-              Cari berdasarkan nama atau unit kerja
+              Search by name or unit
             </label>
             <div className="cari-input-group">
               <SearchIcon className="cari-search-icon" sx={{ fontSize: 22 }} aria-hidden="true" />
@@ -94,7 +104,7 @@ const CariPegawai = () => {
                 id="cari-pegawai-input"
                 type="text"
                 className="cari-input"
-                placeholder="Ketik nama atau unit (misal: Informatika, Nadia)..."
+                placeholder="Type a name or unit (e.g. Informatics, Nadia)..."
                 value={kataKunci}
                 onChange={(e) => setKataKunci(e.target.value)}
                 autoComplete="off"
@@ -104,7 +114,7 @@ const CariPegawai = () => {
                   type="button"
                   className="cari-clear-btn"
                   onClick={() => setKataKunci('')}
-                  aria-label="Hapus kata kunci pencarian"
+                  aria-label="Clear search keyword"
                 >
                   ×
                 </button>
@@ -113,11 +123,11 @@ const CariPegawai = () => {
           </div>
         </div>
 
-        {/* State: Memuat */}
+        {/* State: Loading */}
         {isLoading && (
           <div className="cari-state-box" role="status" aria-live="polite">
             <div className="cari-spinner" aria-hidden="true"></div>
-            <p className="cari-state-text">Memuat daftar pegawai/dosen...</p>
+            <p className="cari-state-text">Loading faculty &amp; staff directory...</p>
           </div>
         )}
 
@@ -131,25 +141,25 @@ const CariPegawai = () => {
               className="cari-retry-btn"
               onClick={() => setDebouncedKata((prev) => prev + '')}
             >
-              Coba Lagi
+              Try Again
             </button>
           </div>
         )}
 
-        {/* State: Tidak ditemukan */}
+        {/* State: Empty */}
         {!isLoading && !errorMsg && hasil.length === 0 && (
           <div className="cari-state-box" role="status">
             <SearchOffIcon sx={{ fontSize: 44, color: '#64748b' }} />
-            <h2 className="cari-empty-title">Tidak ditemukan</h2>
+            <h2 className="cari-empty-title">No results found</h2>
             <p className="cari-state-text">
-              Tidak ada pegawai atau dosen yang cocok dengan kata kunci "{debouncedKata}".
+              No faculty or staff matched &ldquo;{debouncedKata}&rdquo;.
             </p>
           </div>
         )}
 
-        {/* Daftar Hasil Pencarian (Hanya foto/inisial, nama, jabatan, unit) */}
+        {/* Search Results (Only photo/initials, name, title, unit) */}
         {!isLoading && !errorMsg && hasil.length > 0 && (
-          <div className="cari-results-grid" aria-label="Hasil pencarian pegawai dan dosen">
+          <div className="cari-results-grid" aria-label="Faculty and staff search results">
             {hasil.map((item) => (
               <article key={item.id} className="cari-card">
                 <div className="cari-card-top">
@@ -174,7 +184,7 @@ const CariPegawai = () => {
                     onClick={() => navigate(`/kartu/${item.slug}`)}
                   >
                     <PersonIcon sx={{ fontSize: 18 }} />
-                    <span>Lihat Profil</span>
+                    <span>View Profile</span>
                   </button>
                   <button
                     type="button"
@@ -182,7 +192,7 @@ const CariPegawai = () => {
                     onClick={() => navigate(`/janji-temu/${item.slug}?sumber=pencarian`)}
                   >
                     <CalendarMonthIcon sx={{ fontSize: 18 }} />
-                    <span>Ajukan Janji Temu</span>
+                    <span>Request Appointment</span>
                   </button>
                 </div>
               </article>

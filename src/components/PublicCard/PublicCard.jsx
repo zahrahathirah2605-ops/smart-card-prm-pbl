@@ -134,6 +134,15 @@ const PublicCard = () => {
 
       {/* Main Content */}
       <div className="card-main-content">
+        <div style={{ marginBottom: '1rem' }}>
+          <button
+            type="button"
+            className="btn-back-bubble"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/cari'))}
+          >
+            ← Back
+          </button>
+        </div>
         <div className="page-header-container">
           <span className="verification-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
             <VerifiedIcon sx={{ fontSize: 16 }} />
