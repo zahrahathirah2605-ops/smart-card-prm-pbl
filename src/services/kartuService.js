@@ -195,3 +195,37 @@ export const kirimJanjiTemu = async (data) => {
   }
   return result;
 };
+
+export const ambilJanjiTemuSayaApi = async () => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/janji-temu`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!res.ok) {
+    const err = new Error('Gagal memuat daftar janji temu.');
+    err.status = res.status;
+    throw err;
+  }
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : [];
+};
+
+export const perbaruiStatusJanjiTemuApi = async (id, status, alasanRespon = '') => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/janji-temu/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ status, alasanRespon }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Gagal memperbarui status janji temu.');
+  }
+  return res.json();
+};

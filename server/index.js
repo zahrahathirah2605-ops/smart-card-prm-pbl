@@ -627,6 +627,91 @@ app.post('/api/janji-temu', async (req, res) => {
   }
 });
 
+const mapJanjiRow = (row) => {
+  const dateStr = row.tanggal_pertemuan instanceof Date
+    ? row.tanggal_pertemuan.toISOString().slice(0, 10)
+    : String(row.tanggal_pertemuan || '').slice(0, 10);
+  const timeStr = String(row.waktu_pertemuan || '').slice(0, 5);
+  const uiStatus =
+    row.status === 'Disetujui'
+      ? 'Accepted'
+      : row.status === 'Ditolak'
+        ? 'Declined'
+        : 'Pending Confirmation';
+  const statusClass =
+    row.status === 'Disetujui'
+      ? 'status-selesai'
+      : row.status === 'Ditolak'
+        ? 'status-ditolak'
+        : 'status-ulang';
+
+  return {
+    id: String(row.id_janji),
+    id_janji: row.id_janji,
+    permintaan: `Appointment request: ${(row.alasan_pertemuan || '').slice(0, 45)}...`,
+    pemohon: row.nama_pengunjung,
+    emailPemohon: row.email_pengunjung,
+    teleponPemohon: row.nomor_telepon_pengunjung,
+    date: dateStr,
+    jam: timeStr,
+    alasanLengkap: row.alasan_pertemuan,
+    status: uiStatus,
+    statusClass,
+    alasanRespon: row.alasan_keputusan || '',
+    createdAt: row.tanggal_pengajuan,
+  };
+};
+
+// GET /api/janji-temu (ambil janji temu masuk milik pengguna yang sedang login)
+app.get('/api/janji-temu', verifikasiToken, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT id_janji, id_user, nama_pengunjung, email_pengunjung, nomor_telepon_pengunjung,
+              tanggal_pertemuan, waktu_pertemuan, alasan_pertemuan, status, alasan_keputusan, tanggal_pengajuan
+       FROM janji_pertemuan
+       WHERE id_user = ?
+       ORDER BY tanggal_pengajuan DESC`,
+      [req.user.id_user]
+    );
+    res.json(rows.map(mapJanjiRow));
+  } catch (err) {
+    console.error('Error GET /api/janji-temu:', err);
+    res.status(500).json({ error: 'Gagal memuat daftar janji temu.' });
+  }
+});
+
+// PATCH /api/janji-temu/:id (terima/tolak janji temu milik pengguna yang sedang login)
+app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
+  try {
+    const idJanji = Number(req.params.id);
+    const { status, alasanRespon } = req.body || {};
+    const dbStatus =
+      status === 'Accepted' || status === 'Disetujui'
+        ? 'Disetujui'
+        : status === 'Declined' || status === 'Ditolak'
+          ? 'Ditolak'
+          : 'Menunggu Konfirmasi';
+
+    const cleanAlasan = String(alasanRespon || '').trim() || (dbStatus === 'Disetujui' ? 'Disetujui' : 'Ditolak');
+
+    const [result] = await db.query(
+      `UPDATE janji_pertemuan
+       SET status = ?, alasan_keputusan = ?
+       WHERE id_janji = ? AND id_user = ?`,
+      [dbStatus, cleanAlasan, idJanji, req.user.id_user]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Janji temu tidak ditemukan.' });
+    }
+
+    res.json({ id: String(idJanji), status, alasanRespon: cleanAlasan });
+  } catch (err) {
+    console.error('Error PATCH /api/janji-temu/:id:', err);
+    res.status(500).json({ error: 'Gagal memperbarui status janji temu.' });
+  }
+});
+
 app.listen(process.env.PORT, () => {
   console.log('Server jalan di port', process.env.PORT);
 });

@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
-import { getStoredAppointments, updateAppointmentStatus, getUserCard } from '../../utils/cardStorage';
+import { getUserCard } from '../../utils/cardStorage';
+import { ambilJanjiTemuSayaApi, perbaruiStatusJanjiTemuApi } from '../../services/kartuService';
 import DetailModal from '../Common/DetailModal';
 import Pagination from '../Common/Pagination';
 import "../RiwayatPRM/RiwayatPRM.css"; 
@@ -80,18 +81,14 @@ const KelolaPRM = () => {
     },
   ];
 
-  const loadData = () => {
+  const loadData = async () => {
     const userCard = getUserCard();
     setUserProfile(userCard);
-
-    const stored = getStoredAppointments();
-    if (stored && stored.length > 0) {
-      // Gabungkan pengajuan dari form kartu nama dan default mock
-      const existingIds = new Set(stored.map(s => s.id));
-      const combined = [...stored, ...defaultIncoming.filter(d => !existingIds.has(d.id))];
-      setKelolaData(combined);
-    } else {
-      setKelolaData(defaultIncoming);
+    try {
+      const rows = await ambilJanjiTemuSayaApi();
+      setKelolaData(Array.isArray(rows) ? rows : []);
+    } catch {
+      setKelolaData([]);
     }
   };
 
@@ -135,7 +132,7 @@ const KelolaPRM = () => {
     // Simulate automated email transmission to external partner
     setTimeout(() => {
       // Save status update
-      updateAppointmentStatus(selectedItem.id, statusText, reasonInput, additionalNote);
+      perbaruiStatusJanjiTemuApi(selectedItem.id, statusText, reasonInput).catch(() => {});
 
       // Update local table state
       setKelolaData(prev => prev.map(item => {

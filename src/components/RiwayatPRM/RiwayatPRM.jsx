@@ -4,7 +4,7 @@ import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
 import DetailModal from '../Common/DetailModal';
 import Pagination from '../Common/Pagination';
-import { getStoredAppointments } from '../../utils/cardStorage';
+import { ambilJanjiTemuSayaApi } from '../../services/kartuService';
 import './RiwayatPRM.css';
 
 const STORAGE_KEY_RELATION_CONTACTS = 'smart_card_relation_contacts';
@@ -300,8 +300,9 @@ const RiwayatPRM = () => {
   };
 
   useEffect(() => {
-    const userSubmitted = getStoredAppointments();
-    setRiwayatData([...userSubmitted, ...initialDummyData]);
+    ambilJanjiTemuSayaApi()
+      .then((rows) => setRiwayatData(Array.isArray(rows) ? rows : []))
+      .catch(() => setRiwayatData([]));
     loadSavedContacts();
   }, []);
 
