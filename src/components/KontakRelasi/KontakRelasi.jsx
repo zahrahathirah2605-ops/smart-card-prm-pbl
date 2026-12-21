@@ -4,6 +4,7 @@ import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
 import DetailModal from '../Common/DetailModal';
 import Pagination from '../Common/Pagination';
+import { ambilKontakRelasiApi, hapusKontakRelasiApi } from '../../services/kartuService';
 import './KontakRelasi.css';
 
 const STORAGE_KEY_RELATION_CONTACTS = 'smart_card_relation_contacts';
@@ -61,7 +62,7 @@ const KontakRelasi = () => {
     }
 
     // Map Indonesian category names to English if present
-    let kategori = contact.kategori || 'External Partner';
+    let kategori = contact.kategori || (asal === 'PRM History' ? 'PRM Meeting Partner' : 'External Card Contacts');
     const categoryMap = {
       'Mitra Industri / Eksternal': 'Industry & Enterprise Partner',
       'Akademisi / Riset': 'Academic & Research Partner',
@@ -87,23 +88,18 @@ const KontakRelasi = () => {
     };
   };
 
-  // Inisialisasi: muat kontak dan normalisasi data kategori ke Bahasa Inggris
+  // Muat kontak relasi milik pengguna yang sedang login dari database MySQL
   useEffect(() => {
-    const raw = localStorage.getItem(STORAGE_KEY_RELATION_CONTACTS);
-    let contacts = [];
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        contacts = parsed.map(normalizeContact);
-      } catch (_e) {
-        contacts = initialContacts;
-      }
-    } else {
-      contacts = initialContacts;
-      localStorage.setItem(STORAGE_KEY_RELATION_CONTACTS, JSON.stringify(contacts));
-    }
-
-    setKontakData(contacts);
+    let isMounted = true;
+    ambilKontakRelasiApi()
+      .then((rows) => {
+        if (isMounted) {
+          setKontakData(Array.isArray(rows) ? rows.map(normalizeContact) : []);
+        }
+      })
+      .catch(() => {
+        if (isMounted) setKontakData([]);
+      });
 
     if (location.state && location.state.successMessage) {
       setAlertMsg({
@@ -113,6 +109,8 @@ const KontakRelasi = () => {
       window.history.replaceState({}, document.title);
       setTimeout(() => setAlertMsg(null), 4500);
     }
+
+    return () => { isMounted = false; };
   }, [location.state]);
 
   const saveContactsToStorage = (updated) => {
@@ -120,16 +118,21 @@ const KontakRelasi = () => {
     localStorage.setItem(STORAGE_KEY_RELATION_CONTACTS, JSON.stringify(updated));
   };
 
-  const handleDeleteContact = (id, nama, e) => {
+  const handleDeleteContact = async (id, nama, e) => {
     if (e) e.stopPropagation();
     if (window.confirm(`Delete relationship contact "${nama}" from directory?`)) {
-      const updated = kontakData.filter(c => c.id !== id);
-      saveContactsToStorage(updated);
-      if (selectedDetail && selectedDetail.id === id) {
-        setIsDetailOpen(false);
+      try {
+        await hapusKontakRelasiApi(id);
+        setKontakData((prev) => prev.filter((c) => c.id !== id));
+        if (selectedDetail && selectedDetail.id === id) {
+          setIsDetailOpen(false);
+        }
+        setAlertMsg({ type: 'success', text: `Contact "${nama}" was successfully removed from relationship directory.` });
+        setTimeout(() => setAlertMsg(null), 3500);
+      } catch (err) {
+        setAlertMsg({ type: 'error', text: err.message || `Failed to delete contact "${nama}".` });
+        setTimeout(() => setAlertMsg(null), 4000);
       }
-      setAlertMsg({ type: 'success', text: `Contact "${nama}" was successfully removed from relationship directory.` });
-      setTimeout(() => setAlertMsg(null), 3500);
     }
   };
 

@@ -229,3 +229,53 @@ export const perbaruiStatusJanjiTemuApi = async (id, status, alasanRespon = '') 
   }
   return res.json();
 };
+
+export const ambilKontakRelasiApi = async () => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/kontak`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!res.ok) {
+    const err = new Error('Gagal memuat daftar kontak relasi.');
+    err.status = res.status;
+    throw err;
+  }
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : [];
+};
+
+export const simpanKontakRelasiApi = async (payload) => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/kontak`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Gagal menyimpan kontak relasi.');
+  }
+  return data;
+};
+
+export const hapusKontakRelasiApi = async (id) => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/kontak/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Gagal menghapus kontak relasi.');
+  }
+  return data;
+};

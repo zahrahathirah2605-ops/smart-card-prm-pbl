@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
+import { simpanKontakRelasiApi } from '../../services/kartuService';
 import './TambahKontakEksternal.css';
 
 const STORAGE_KEY_RELATION_CONTACTS = 'smart_card_relation_contacts';
@@ -173,52 +174,25 @@ const TambahKontakEksternal = () => {
 
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      try {
-        const rawContacts = localStorage.getItem(STORAGE_KEY_RELATION_CONTACTS);
-        let contactsList = [];
-        if (rawContacts) {
-          try {
-            contactsList = JSON.parse(rawContacts);
-          } catch (_e) {
-            contactsList = [];
-          }
-        }
-
-        const newContactRecord = {
-          id: `ext-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-          nama: formData.nama_lengkap.trim(),
-          nama_lengkap: formData.nama_lengkap.trim(),
-          instansi: formData.instansi.trim() || 'External Partner',
-          jabatan: formData.jabatan.trim() || 'Partner',
-          kontak: formData.telepon.trim() || '-',
-          telepon: formData.telepon.trim(),
-          email: formData.email.trim(),
-          catatan: formData.catatan_pertemuan.trim(),
-          catatan_pertemuan: formData.catatan_pertemuan.trim(),
-          foto_kartu: formData.foto_kartu || null,
-          foto_nama_file: formData.foto_nama_file || '',
-          tipe: 'eksternal',
-          kategori: 'External Partner',
-          isSaved: true,
-          asal: 'External Physical Card',
-          createdAt: new Date().toISOString()
-        };
-
-        const updatedList = [newContactRecord, ...contactsList];
-        localStorage.setItem(STORAGE_KEY_RELATION_CONTACTS, JSON.stringify(updatedList));
-
+    simpanKontakRelasiApi({
+      nama: formData.nama_lengkap.trim(),
+      perusahaan: formData.instansi.trim() || 'External Partner',
+      jabatan: formData.jabatan.trim() || 'Partner',
+      telepon: formData.telepon.trim(),
+      email: formData.email.trim(),
+      asal: 'External Physical Card',
+    })
+      .then(() => {
         navigate('/kontak-relasi', {
-          state: {
-            successMessage: `External contact "${newContactRecord.nama}" was successfully saved to Relationship Contacts.`
-          }
+          state: { successMessage: `Contact "${formData.nama_lengkap.trim()}" saved successfully!` }
         });
-      } catch (err) {
-        console.error('Failed to save external contact:', err);
-        setErrors({ general: 'An error occurred while saving contact. Please try again.' });
+      })
+      .catch((err) => {
+        setErrors((prev) => ({ ...prev, general: err.message || 'Gagal menyimpan kontak relasi.' }));
+      })
+      .finally(() => {
         setIsSubmitting(false);
-      }
-    }, 400);
+      });
   };
 
   return (
