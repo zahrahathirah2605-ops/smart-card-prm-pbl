@@ -4,6 +4,7 @@ import LandingPage from './components/LandingPage/LandingPage';
 import Login from './components/Auth/Login';
 import Home from './components/Home/Home';
 import KartuNama from './components/KartuNama/KartuNama';
+import PreviewKartu from './components/KartuNama/PreviewKartu';
 import PublicCard from './components/PublicCard/PublicCard';
 import ScanQR from './components/ScanQR/ScanQR';
 import CariPegawai from './components/CariPegawai/CariPegawai';
@@ -60,6 +61,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={['user', 'admin']}>
               <KartuNama />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/preview-kartu"
+          element={
+            <ProtectedRoute allowedRoles={['user', 'admin']}>
+              <PreviewKartu />
             </ProtectedRoute>
           }
         />

@@ -67,6 +67,12 @@ CREATE TABLE kartu_nama_digital (
     -- Dari user story CRD-01 (dipakai tim, perlu ditambahkan ke class diagram):
     foto                VARCHAR(255)  NULL,
     tautan_media_sosial VARCHAR(255)  NULL,
+    instagram           VARCHAR(150)  NULL,
+    twitter_x           VARCHAR(150)  NULL,
+    facebook            VARCHAR(150)  NULL,
+    linkedin            VARCHAR(150)  NULL,
+    portofolio          VARCHAR(255)  NULL,
+    bio                 TEXT          NULL,
     tanggal_dibuat      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     tanggal_diperbarui  DATETIME      NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id_kartu),
