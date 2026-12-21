@@ -726,6 +726,114 @@ app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
   }
 });
 
+// =====================================================================
+// PRM-01: Relationship Contacts (kontak_relasi)
+// =====================================================================
+let asalColumnChecked = false;
+async function ensureKontakAsalColumn() {
+  if (asalColumnChecked) return;
+  try {
+    const [cols] = await db.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kontak_relasi' AND COLUMN_NAME = 'asal'`
+    );
+    if (cols.length === 0) {
+      await db.query(`ALTER TABLE kontak_relasi ADD COLUMN asal VARCHAR(50) NULL DEFAULT 'PRM History'`);
+    }
+    asalColumnChecked = true;
+  } catch (err) {
+    console.error('Gagal memastikan kolom asal pada kontak_relasi:', err.message);
+  }
+}
+
+app.get('/api/kontak', verifikasiToken, async (req, res) => {
+  try {
+    await ensureKontakAsalColumn();
+    const [rows] = await db.query(
+      `SELECT id_kontak AS id, nama_relasi AS nama, perusahaan, jabatan, email,
+              nomor_telepon AS telepon, alamat, asal, tanggal_disimpan
+       FROM kontak_relasi
+       WHERE id_user = ?
+       ORDER BY tanggal_disimpan DESC`,
+      [req.user.id_user]
+    );
+    res.json(Array.isArray(rows) ? rows : []);
+  } catch (err) {
+    console.error('Error GET /api/kontak:', err);
+    res.status(500).json({ error: 'Gagal memuat daftar kontak relasi.' });
+  }
+});
+
+app.post('/api/kontak', verifikasiToken, async (req, res) => {
+  try {
+    await ensureKontakAsalColumn();
+    const nama = String(req.body.nama || req.body.nama_relasi || '').trim();
+    const perusahaan = String(req.body.perusahaan || '').trim() || null;
+    const jabatan = String(req.body.jabatan || '').trim() || null;
+    const email = String(req.body.email || '').trim() || null;
+    const telepon = String(req.body.telepon || req.body.nomor_telepon || '').trim() || null;
+    const alamat = String(req.body.alamat || '').trim() || null;
+    const asal = String(req.body.asal || '').trim() || 'PRM History';
+
+    if (!nama) {
+      return res.status(400).json({ error: 'Nama kontak wajib diisi.' });
+    }
+
+    const dupQuery = email
+      ? `SELECT id_kontak FROM kontak_relasi WHERE id_user = ? AND (LOWER(TRIM(email)) = LOWER(?) OR LOWER(TRIM(nama_relasi)) = LOWER(?)) LIMIT 1`
+      : `SELECT id_kontak FROM kontak_relasi WHERE id_user = ? AND LOWER(TRIM(nama_relasi)) = LOWER(?) LIMIT 1`;
+    const dupParams = email ? [req.user.id_user, email, nama] : [req.user.id_user, nama];
+    const [existing] = await db.query(dupQuery, dupParams);
+
+    if (existing.length > 0) {
+      return res.status(409).json({ error: `Kontak "${nama}" sudah ada di Relationship Contacts Anda.` });
+    }
+
+    const [result] = await db.query(
+      `INSERT INTO kontak_relasi (id_user, nama_relasi, perusahaan, jabatan, email, nomor_telepon, alamat, asal)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [req.user.id_user, nama, perusahaan, jabatan, email, telepon, alamat, asal]
+    );
+
+    res.status(201).json({
+      id: result.insertId,
+      nama,
+      perusahaan,
+      jabatan,
+      email,
+      telepon,
+      alamat,
+      asal,
+    });
+  } catch (err) {
+    console.error('Error POST /api/kontak:', err);
+    res.status(500).json({ error: 'Gagal menyimpan kontak relasi.' });
+  }
+});
+
+app.delete('/api/kontak/:id', verifikasiToken, async (req, res) => {
+  try {
+    const idKontak = Number(req.params.id);
+    if (!Number.isInteger(idKontak) || idKontak <= 0) {
+      return res.status(400).json({ error: 'ID kontak tidak valid.' });
+    }
+
+    const [result] = await db.query(
+      `DELETE FROM kontak_relasi WHERE id_kontak = ? AND id_user = ?`,
+      [idKontak, req.user.id_user]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Kontak tidak ditemukan atau bukan milik Anda.' });
+    }
+
+    res.json({ message: 'Kontak berhasil dihapus.', id: idKontak });
+  } catch (err) {
+    console.error('Error DELETE /api/kontak/:id:', err);
+    res.status(500).json({ error: 'Gagal menghapus kontak relasi.' });
+  }
+});
+
 app.listen(process.env.PORT, () => {
   console.log('Server jalan di port', process.env.PORT);
 });

@@ -4,7 +4,7 @@ import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
 import DetailModal from '../Common/DetailModal';
 import Pagination from '../Common/Pagination';
-import { ambilJanjiTemuSayaApi } from '../../services/kartuService';
+import { ambilJanjiTemuSayaApi, ambilKontakRelasiApi, simpanKontakRelasiApi } from '../../services/kartuService';
 import './RiwayatPRM.css';
 
 const STORAGE_KEY_RELATION_CONTACTS = 'smart_card_relation_contacts';
@@ -284,18 +284,15 @@ const RiwayatPRM = () => {
     }
   ];
 
-  // Ambil daftar kontak relasi yang sudah tersimpan untuk sinkronisasi tombol "Simpan ke Kontak Relasi"
-  const loadSavedContacts = () => {
+  // Ambil daftar kontak relasi yang tersimpan di database untuk sinkronisasi status "Saved"
+  const loadSavedContacts = async () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY_RELATION_CONTACTS);
-      if (raw) {
-        const contacts = JSON.parse(raw);
-        const emailSet = new Set(contacts.map(c => (c.email || '').toLowerCase().trim()));
-        const nameSet = new Set(contacts.map(c => (c.nama || '').toLowerCase().trim()));
-        setSavedContactEmails(new Set([...emailSet, ...nameSet]));
-      }
-    } catch (e) {
-      console.warn('Error reading contacts for comparison:', e);
+      const contacts = await ambilKontakRelasiApi();
+      const emailSet = new Set(contacts.map(c => (c.email || '').toLowerCase().trim()).filter(Boolean));
+      const nameSet = new Set(contacts.map(c => (c.nama || '').toLowerCase().trim()).filter(Boolean));
+      setSavedContactEmails(new Set([...emailSet, ...nameSet]));
+    } catch {
+      setSavedContactEmails(new Set());
     }
   };
 
@@ -357,7 +354,7 @@ const RiwayatPRM = () => {
   };
 
   // Feature "Save to Relationship Contacts"
-  const handleSaveToContacts = (item, e) => {
+  const handleSaveToContacts = async (item, e) => {
     if (e) e.stopPropagation();
 
     const loggedRole = localStorage.getItem('smart_card_logged_role');
@@ -366,58 +363,35 @@ const RiwayatPRM = () => {
       return;
     }
 
+    const candidateName = item.pemohon || item.tujuan || 'PRM Partner';
+    const candidateEmail = item.emailPemohon || '';
+    const candidatePhone = item.teleponPemohon || '-';
+    const candidateOrg = item.instansiPemohon || item.perusahaanPemohon || 'External Organization / Partner';
+    const candidateRole = item.jabatanPemohon || 'PRM Partner Contact';
+
     try {
-      const raw = localStorage.getItem(STORAGE_KEY_RELATION_CONTACTS);
-      const currentList = raw ? JSON.parse(raw) : [];
-
-      const candidateName = item.pemohon || item.tujuan || 'PRM Partner';
-      const candidateEmail = item.emailPemohon || '';
-      const candidatePhone = item.teleponPemohon || '-';
-      const candidateOrg = item.instansiPemohon || item.perusahaanPemohon || 'External Organization / Partner';
-      const candidateRole = item.jabatanPemohon || 'PRM Partner Contact';
-
-      // Check duplicate
-      const duplicate = currentList.find(c => 
-        (candidateEmail && c.email && c.email.toLowerCase() === candidateEmail.toLowerCase()) ||
-        (c.nama && c.nama.toLowerCase() === candidateName.toLowerCase())
-      );
-
-      if (duplicate) {
-        setToastMessage({
-          type: 'info',
-          text: `Contact "${candidateName}" already exists in your Relationship Contacts.`
-        });
-        setTimeout(() => setToastMessage(null), 3500);
-        return;
-      }
-
-      const newContact = {
-        id: `prm-rel-${Date.now()}`,
+      await simpanKontakRelasiApi({
+        id_janji: item.id_janji || item.id,
         nama: candidateName,
-        instansi: candidateOrg,
+        perusahaan: candidateOrg,
         jabatan: candidateRole,
         email: candidateEmail,
-        kontak: candidatePhone,
-        kategori: 'PRM Meeting Partner',
-        catatan: `Saved from PRM History [${item.id}]: "${item.permintaan}"`,
-        isSaved: true,
-        asal: 'PRM History'
-      };
-
-      const updated = [newContact, ...currentList];
-      localStorage.setItem(STORAGE_KEY_RELATION_CONTACTS, JSON.stringify(updated));
-
-      // Update state
-      setSavedContactEmails(prev => new Set([...prev, candidateEmail.toLowerCase(), candidateName.toLowerCase()]));
-
+        telepon: candidatePhone,
+        asal: 'PRM History',
+      });
+      await loadSavedContacts();
       setToastMessage({
         type: 'success',
         text: `Contact "${candidateName}" (${candidateOrg}) successfully saved to Relationship Contacts!`
       });
       setTimeout(() => setToastMessage(null), 4500);
     } catch (err) {
-      console.error('Error saving contact:', err);
-      alert('Failed to save contact to directory.');
+      await loadSavedContacts();
+      setToastMessage({
+        type: 'info',
+        text: err.message || `Contact "${candidateName}" could not be saved.`
+      });
+      setTimeout(() => setToastMessage(null), 4500);
     }
   };
 
