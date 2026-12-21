@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
 import DigitalCardBadge from './DigitalCardBadge';
-import { getUserCard, saveUserCard, exportCardToImage, downloadQRCodeImage } from '../../utils/cardStorage';
+import { saveUserCard, exportCardToImage } from '../../utils/cardStorage';
+import { ambilKartuSayaApi } from '../../services/kartuService';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import SaveIcon from '@mui/icons-material/Save';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
@@ -33,26 +34,35 @@ const KartuNama = () => {
   const [cardId, setCardId] = useState('aprillia-bunga');
 
   useEffect(() => {
-    const existing = getUserCard();
-    if (existing) {
-      setCardId(existing.id || 'aprillia-bunga');
-      setFormData({
-        namaLengkap: existing.namaLengkap || '',
-        instansi: existing.instansi || '',
-        jabatan: existing.jabatan || '',
-        telepon: existing.telepon || '',
-        email: existing.email || '',
-        instagram: existing.instagram || '',
-        twitterX: existing.twitterX || '',
-        facebook: existing.facebook || '',
-        linkedin: existing.linkedin || '',
-        portofolio: existing.portofolio || '',
-        bio: existing.bio || '',
+    let isMounted = true;
+    ambilKartuSayaApi()
+      .then((existing) => {
+        if (isMounted && existing) {
+          setCardId(existing.slug || existing.id || '');
+          setFormData({
+            namaLengkap: existing.namaLengkap || '',
+            instansi: existing.instansi || '',
+            jabatan: existing.jabatan || '',
+            telepon: existing.telepon || '',
+            email: existing.email || '',
+            instagram: existing.instagram || '',
+            twitterX: existing.twitterX || '',
+            facebook: existing.facebook || '',
+            linkedin: existing.linkedin || '',
+            portofolio: existing.portofolio || '',
+            bio: existing.bio || '',
+          });
+          if (existing.photoUrl) {
+            setPhotoPreview(existing.photoUrl);
+          }
+        }
+      })
+      .catch((err) => {
+        console.error('Gagal memuat kartu saya:', err);
       });
-      if (existing.photoUrl) {
-        setPhotoPreview(existing.photoUrl);
-      }
-    }
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleChange = (e) => {

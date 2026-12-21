@@ -31,6 +31,7 @@ const AdminPengguna = () => {
     namaLengkap: '',
     email: '',
     nimNik: '',
+    password: '',
     role: 'Pengguna',
     instansi: 'Politeknik Negeri Batam',
     jabatan: '',
@@ -115,9 +116,15 @@ const AdminPengguna = () => {
     const cleanEmail = addFormData.email ? addFormData.email.trim().toLowerCase() : '';
     const cleanNimNik = addFormData.nimNik ? addFormData.nimNik.trim() : '';
     const cleanNama = addFormData.namaLengkap ? addFormData.namaLengkap.trim() : '';
+    const cleanPassword = addFormData.password ? addFormData.password.trim() : '';
 
-    if (!cleanEmail || !cleanNama || !cleanNimNik) {
-      showAlertModal('Data Incomplete', 'Full Name, Email, and NIM/NIK are required!', 'error');
+    if (!cleanEmail || !cleanNama || !cleanNimNik || !cleanPassword) {
+      showAlertModal('Data Incomplete', 'Full Name, Email, NIM/NIK, and Password are required!', 'error');
+      return;
+    }
+
+    if (cleanPassword.length < 8) {
+      showAlertModal('Invalid Password Length', 'Password must be at least 8 characters long!', 'warning');
       return;
     }
 
@@ -130,7 +137,7 @@ const AdminPengguna = () => {
       ...addFormData,
       namaLengkap: cleanNama,
       email: cleanEmail,
-      password: cleanNimNik,
+      password: cleanPassword,
       nimNik: cleanNimNik,
       instansi: addFormData.instansi.trim() || 'Politeknik Negeri Batam',
       jabatan: addFormData.jabatan.trim() || 'Academic Staff',
@@ -145,6 +152,7 @@ const AdminPengguna = () => {
         namaLengkap: '',
         email: '',
         nimNik: '',
+        password: '',
         role: 'Pengguna',
         instansi: 'Politeknik Negeri Batam',
         jabatan: '',
@@ -374,6 +382,21 @@ const AdminPengguna = () => {
                     <option value="Pengguna">Registered User</option>
                     <option value="Admin">Administrator</option>
                   </select>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <label style={{ fontWeight: 600, fontSize: '0.9rem', color: '#1e293b' }}>
+                    Password <span style={{ color: '#ff5733' }}>*</span>
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    placeholder="Minimum 8 characters"
+                    value={addFormData.password}
+                    onChange={(e) => setAddFormData({ ...addFormData, password: e.target.value })}
+                    style={{ padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '0.95rem', fontFamily: 'inherit' }}
+                  />
                 </div>
 
                 {/* Footer Form & Actions */}

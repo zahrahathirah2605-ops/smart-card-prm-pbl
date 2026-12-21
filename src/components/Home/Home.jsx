@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
 import DigitalCardBadge from '../KartuNama/DigitalCardBadge';
-import { getUserCard, exportCardToImage, downloadQRCodeImage } from '../../utils/cardStorage';
+import { exportCardToImage } from '../../utils/cardStorage';
+import { ambilKartuSayaApi } from '../../services/kartuService';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import LaunchIcon from '@mui/icons-material/Launch';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
@@ -11,12 +12,24 @@ import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
 import './Home.css';
 
 const Home = () => {
-  const [card, setCard] = useState(() => getUserCard());
+  const [card, setCard] = useState({});
   const [isExporting, setIsExporting] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
-    setCard(getUserCard());
+    let isMounted = true;
+    ambilKartuSayaApi()
+      .then((data) => {
+        if (isMounted && data) {
+          setCard(data);
+        }
+      })
+      .catch((err) => {
+        console.error('Gagal memuat kartu saya di Home:', err);
+      });
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const resolvedCardId = card.id || (card.namaLengkap ? card.namaLengkap.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : 'aprillia-bunga');
