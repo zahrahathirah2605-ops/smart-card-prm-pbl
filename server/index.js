@@ -93,8 +93,10 @@ app.get('/api/publik/kartu', async (req, res) => {
       `SELECT k.id_kartu, k.slug, k.nama_lengkap, k.jabatan, k.instansi, k.foto, k.tampil_publik
        FROM kartu_nama_digital k
        INNER JOIN users u ON k.id_user = u.id_user
+       INNER JOIN pengguna_terdaftar p ON k.id_user = p.id_user
        WHERE k.tampil_publik = 1
          AND u.role = 'pengguna'
+         AND p.status_akun = 'Aktif'
          AND (? = '' OR k.nama_lengkap LIKE ? OR k.instansi LIKE ? OR k.jabatan LIKE ?)
        ORDER BY k.nama_lengkap ASC`,
       [cari, like, like, like]
@@ -115,7 +117,8 @@ app.get('/api/publik/kartu/:slug', async (req, res) => {
               k.instagram, k.twitter_x, k.facebook, k.linkedin, k.portofolio, k.bio
        FROM kartu_nama_digital k
        INNER JOIN users u ON k.id_user = u.id_user
-       WHERE k.slug = ? AND k.tampil_publik = 1 AND u.role = 'pengguna'
+       INNER JOIN pengguna_terdaftar p ON k.id_user = p.id_user
+       WHERE k.slug = ? AND k.tampil_publik = 1 AND u.role = 'pengguna' AND p.status_akun = 'Aktif'
        LIMIT 1`,
       [slug]
     );
@@ -315,20 +318,24 @@ app.get('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) => 
 
 // POST /api/admin/pengguna (buat akun baru + baris kartu di kartu_nama_digital)
 app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) => {
+  const conn = await db.getConnection();
   try {
     const { namaLengkap, email, password, nimNik, role, instansi, jabatan, telepon, status } = req.body || {};
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanNama = String(namaLengkap || '').trim();
-    const rawPassword = String(password || nimNik || '').trim();
+    const rawPassword = String(password || '').trim();
 
     if (!cleanEmail || !cleanNama || !rawPassword) {
       return res.status(400).json({ error: 'Nama lengkap, email, dan kata sandi wajib diisi.' });
     }
-    if (rawPassword.length < 6) {
-      return res.status(400).json({ error: 'Kata sandi minimal 6 karakter.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Format email tidak valid.' });
+    }
+    if (rawPassword.length < 8) {
+      return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
     }
 
-    const [existing] = await db.query(
+    const [existing] = await conn.query(
       `SELECT id_user FROM users WHERE LOWER(email) = ? LIMIT 1`,
       [cleanEmail]
     );
@@ -338,7 +345,7 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
 
     const cleanNimNik = nimNik ? String(nimNik).trim() : null;
     if (cleanNimNik) {
-      const [nimCheck] = await db.query(
+      const [nimCheck] = await conn.query(
         `SELECT id_user FROM pengguna_terdaftar WHERE nim_nik = ? LIMIT 1`,
         [cleanNimNik]
       );
@@ -354,29 +361,33 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
     const cleanJabatan = String(jabatan || 'Staf Akademik').trim();
     const cleanTelepon = String(telepon || '-').trim();
 
-    const [userResult] = await db.query(
+    await conn.beginTransaction();
+
+    const [userResult] = await conn.query(
       `INSERT INTO users (email, password, role) VALUES (?, ?, ?)`,
       [cleanEmail, hashedPassword, dbRole]
     );
     const newUserId = userResult.insertId;
 
-    await db.query(
+    await conn.query(
       `INSERT INTO pengguna_terdaftar (id_user, nama, nim_nik, nomor_telepon, status_akun) VALUES (?, ?, ?, ?, ?)`,
       [newUserId, cleanNama, cleanNimNik, cleanTelepon, dbStatus]
     );
 
     const baseSlug = slugify(cleanNama) || `kartu-${newUserId}`;
-    const [slugCheck] = await db.query(
+    const [slugCheck] = await conn.query(
       `SELECT id_kartu FROM kartu_nama_digital WHERE slug = ? LIMIT 1`,
       [baseSlug]
     );
     const finalSlug = slugCheck.length > 0 ? `${baseSlug}-${newUserId}` : baseSlug;
 
-    await db.query(
+    await conn.query(
       `INSERT INTO kartu_nama_digital (id_user, slug, nama_lengkap, jabatan, instansi, email, nomor_telepon, status_kartu, tampil_publik)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'Belum Lengkap', 1)`,
       [newUserId, finalSlug, cleanNama, cleanJabatan, cleanInstansi, cleanEmail, cleanTelepon]
     );
+
+    await conn.commit();
 
     res.status(201).json(
       mapAdminUserRow({
@@ -394,8 +405,11 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
       })
     );
   } catch (err) {
+    await conn.rollback().catch(() => {});
     console.error('Error POST /api/admin/pengguna:', err);
     res.status(500).json({ error: 'Gagal menambahkan pengguna baru.' });
+  } finally {
+    conn.release();
   }
 });
 

@@ -4,6 +4,7 @@ import PhoneIcon from '@mui/icons-material/Phone';
 import EmailIcon from '@mui/icons-material/Email';
 import LanguageIcon from '@mui/icons-material/Language';
 import WorkIcon from '@mui/icons-material/Work';
+import logoPoltekPutih from '../../assets/logo-poltek-putih.png';
 import './DigitalCardBadge.css';
 
 const DigitalCardBadge = ({ card, qrUrl, elementId = 'printable-card' }) => {
@@ -28,7 +29,7 @@ const DigitalCardBadge = ({ card, qrUrl, elementId = 'printable-card' }) => {
       <div className="card-top-poltek-header">
         <div className="card-top-poltek-brand">
           <img
-            src="/src/assets/logo-poltek-putih.png"
+            src={logoPoltekPutih}
             alt="Politeknik Negeri Batam"
             className="card-poltek-logo-img"
           />

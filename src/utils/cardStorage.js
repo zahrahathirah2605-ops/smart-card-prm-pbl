@@ -1,6 +1,6 @@
 // Utility for managing Business Card data, QR Code, PRM appointments, and PDF generation
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
+import { toPng, toJpeg } from 'html-to-image';
 
 export const DEFAULT_CARD = {
   id: 'aprillia-bunga',
@@ -242,28 +242,28 @@ export const exportCardToImage = async (elementId, card, format = 'png') => {
   }
 
   try {
-    const canvas = await html2canvas(element, {
-      scale: 3,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: null,
-      logging: false
+    const isJpeg = format === 'jpg' || format === 'jpeg';
+    const extension = isJpeg ? 'jpg' : 'png';
+    const fileName = `${(card?.namaLengkap || card?.nama || 'Smart_Business_Card').replace(/\s+/g, '_')}_Card.${extension}`;
+
+    const exportFn = isJpeg ? toJpeg : toPng;
+    const dataUrl = await exportFn(element, {
+      pixelRatio: 3,
+      cacheBust: true,
+      quality: 1.0,
     });
 
-    const mimeType = format === 'jpg' || format === 'jpeg' ? 'image/jpeg' : 'image/png';
-    const extension = format === 'jpg' || format === 'jpeg' ? 'jpg' : 'png';
-    const imgData = canvas.toDataURL(mimeType, 1.0);
-    const fileName = `${(card?.namaLengkap || 'Smart_Business_Card').replace(/\s+/g, '_')}_Card.${extension}`;
-
     const downloadLink = document.createElement('a');
-    downloadLink.href = imgData;
+    downloadLink.href = dataUrl;
     downloadLink.download = fileName;
+    downloadLink.style.display = 'none';
     document.body.appendChild(downloadLink);
     downloadLink.click();
     document.body.removeChild(downloadLink);
     return true;
   } catch (error) {
     console.error('Failed to generate card image:', error);
+    alert(`Gagal mengunduh gambar kartu: ${error?.message || 'Unknown error'}`);
     return false;
   }
 };
