@@ -9,7 +9,7 @@ const { verifikasiToken, hanyaAdmin } = require('./middleware/auth');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 menit
@@ -29,9 +29,10 @@ app.post('/api/login', loginLimiter, async (req, res) => {
 
     const cleanEmail = String(email).trim().toLowerCase();
     const [rows] = await db.query(
-      `SELECT u.id_user, u.email, u.password, u.role, p.nama, p.status_akun
+      `SELECT u.id_user, u.email, u.password, u.role, p.nama, p.status_akun, k.status_kartu
        FROM users u
        LEFT JOIN pengguna_terdaftar p ON u.id_user = p.id_user
+       LEFT JOIN kartu_nama_digital k ON u.id_user = k.id_user
        WHERE LOWER(u.email) = ?
        LIMIT 1`,
       [cleanEmail]
@@ -63,6 +64,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
         id_user: user.id_user,
         email: user.email,
         role: user.role,
+        status_kartu: user.status_kartu || 'Belum Lengkap',
         nama: user.nama || (user.role === 'admin' ? 'Administrator' : user.email),
         status_akun: user.status_akun || 'Aktif'
       }
@@ -83,6 +85,23 @@ app.get('/api/tes-db', async (req, res) => {
     res.status(500).json({ error: 'Gagal terhubung ke database' });
   }
 });
+
+let fotoColumnChecked = false;
+async function ensureFotoLongTextColumn() {
+  if (fotoColumnChecked) return;
+  try {
+    const [cols] = await db.query(
+      `SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kartu_nama_digital' AND COLUMN_NAME = 'foto'`
+    );
+    if (cols.length > 0 && String(cols[0].DATA_TYPE).toLowerCase() !== 'longtext') {
+      await db.query(`ALTER TABLE kartu_nama_digital MODIFY COLUMN foto LONGTEXT NULL`);
+    }
+    fotoColumnChecked = true;
+  } catch (err) {
+    console.error('Gagal memastikan kolom foto LONGTEXT:', err.message);
+  }
+}
 
 // Endpoint publik: cari kartu pegawai/dosen yang tampil_publik = 1 & role = 'pengguna' (tanpa Admin & tanpa data sensitif)
 app.get('/api/publik/kartu', async (req, res) => {
@@ -113,8 +132,8 @@ app.get('/api/publik/kartu/:slug', async (req, res) => {
   try {
     const { slug } = req.params;
     const [rows] = await db.query(
-      `SELECT k.id_kartu, k.slug, k.nama_lengkap, k.jabatan, k.instansi, k.foto, k.tampil_publik,
-              k.instagram, k.twitter_x, k.facebook, k.linkedin, k.portofolio, k.bio
+      `SELECT k.id_kartu, k.slug, k.nama_lengkap, k.jabatan, k.instansi, k.email, k.nomor_telepon,
+              k.foto, k.tampil_publik, k.instagram, k.twitter_x, k.facebook, k.linkedin, k.portofolio, k.bio
        FROM kartu_nama_digital k
        INNER JOIN users u ON k.id_user = u.id_user
        INNER JOIN pengguna_terdaftar p ON k.id_user = p.id_user
@@ -173,6 +192,7 @@ app.get('/api/kartu-saya', verifikasiToken, async (req, res) => {
 // Endpoint internal: simpan perubahan kartu milik pengguna yang sedang login (hanya milik req.user.id_user)
 app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
   try {
+    await ensureFotoLongTextColumn();
     const {
       namaLengkap, jabatan, instansi, email, telepon, photoUrl,
       instagram = '', twitterX = '', facebook = '', linkedin = '', portofolio = '', bio = '', tampilPublik
@@ -765,7 +785,7 @@ app.get('/api/kontak', verifikasiToken, async (req, res) => {
     await ensureKontakAsalColumn();
     const [rows] = await db.query(
       `SELECT id_kontak AS id, nama_relasi AS nama, perusahaan, jabatan, email,
-              nomor_telepon AS telepon, alamat, asal, tanggal_disimpan
+              nomor_telepon AS telepon, asal, tanggal_disimpan
        FROM kontak_relasi
        WHERE id_user = ?
        ORDER BY tanggal_disimpan DESC`,
@@ -786,7 +806,6 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
     const jabatan = String(req.body.jabatan || '').trim() || null;
     const email = String(req.body.email || '').trim() || null;
     const telepon = String(req.body.telepon || req.body.nomor_telepon || '').trim() || null;
-    const alamat = String(req.body.alamat || '').trim() || null;
     const asal = String(req.body.asal || '').trim() || 'PRM History';
 
     if (!nama) {
@@ -804,9 +823,9 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
     }
 
     const [result] = await db.query(
-      `INSERT INTO kontak_relasi (id_user, nama_relasi, perusahaan, jabatan, email, nomor_telepon, alamat, asal)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [req.user.id_user, nama, perusahaan, jabatan, email, telepon, alamat, asal]
+      `INSERT INTO kontak_relasi (id_user, nama_relasi, perusahaan, jabatan, email, nomor_telepon, asal)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [req.user.id_user, nama, perusahaan, jabatan, email, telepon, asal]
     );
 
     res.status(201).json({
@@ -816,7 +835,6 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
       jabatan,
       email,
       telepon,
-      alamat,
       asal,
     });
   } catch (err) {
@@ -845,6 +863,44 @@ app.delete('/api/kontak/:id', verifikasiToken, async (req, res) => {
   } catch (err) {
     console.error('Error DELETE /api/kontak/:id:', err);
     res.status(500).json({ error: 'Gagal menghapus kontak relasi.' });
+  }
+});
+
+app.put('/api/ubah-password', verifikasiToken, async (req, res) => {
+  try {
+    const oldPassword = String(req.body?.oldPassword || '').trim();
+    const newPassword = String(req.body?.newPassword || '').trim();
+
+    if (!oldPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current password and new password are required.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT id_user, password FROM users WHERE id_user = ? LIMIT 1`,
+      [req.user.id_user]
+    );
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ error: 'Account not found.' });
+    }
+
+    const isMatch = await bcrypt.compare(oldPassword, rows[0].password || '');
+    if (!isMatch) {
+      return res.status(400).json({ error: 'Current password is incorrect.' });
+    }
+
+    const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+    await db.query(
+      `UPDATE users SET password = ? WHERE id_user = ?`,
+      [hashedNewPassword, req.user.id_user]
+    );
+
+    res.json({ message: 'Password updated successfully.' });
+  } catch (err) {
+    console.error('Error PUT /api/ubah-password:', err);
+    res.status(500).json({ error: 'Failed to update password.' });
   }
 });
 

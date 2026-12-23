@@ -299,3 +299,21 @@
     gap: 1rem;
   }
 }
+
+.btn-back-home-top {
+  padding: 0.55rem 1rem;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-back-home-top:hover {
+  background: #12417D;
+  border-color: #12417D;
+  color: #ffffff;
+}

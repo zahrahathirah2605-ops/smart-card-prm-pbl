@@ -4,6 +4,7 @@ import PhoneIcon from '@mui/icons-material/Phone';
 import EmailIcon from '@mui/icons-material/Email';
 import LanguageIcon from '@mui/icons-material/Language';
 import WorkIcon from '@mui/icons-material/Work';
+import InstagramIcon from '@mui/icons-material/Instagram';
 import logoPoltekPutih from '../../assets/logo-poltek-putih.png';
 import './DigitalCardBadge.css';
 
@@ -84,6 +85,14 @@ const DigitalCardBadge = ({ card, qrUrl, elementId = 'printable-card' }) => {
                   <EmailIcon sx={{ fontSize: 13 }} />
                 </span>
                 <span className="contact-text">{card.email}</span>
+              </div>
+            )}
+            {card?.instagram && (
+              <div className="contact-row">
+                <span className="icon-badge" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  <InstagramIcon sx={{ fontSize: 13 }} />
+                </span>
+                <span className="contact-text">{card.instagram.startsWith('@') ? card.instagram : `@${card.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, '')}`}</span>
               </div>
             )}
             {card?.twitterX && (

@@ -122,8 +122,8 @@ const JanjiTemu = () => {
       setIsSubmitted(true);
       setTopToast({
         type: 'success',
-        title: 'Pengajuan Janji Temu Berhasil Dikirim!',
-        message: `Permintaan pertemuan dengan ${card?.namaLengkap || card?.nama || 'pemilik kartu'} telah terkirim. Hasil (diterima/ditolak) akan dikirim ke email ${formData.email}.`
+        title: 'Appointment Request Submitted!',
+        message: `Your meeting request with ${card?.namaLengkap || card?.nama || 'the card owner'} has been sent. The decision (accepted/declined) will be sent to ${formData.email}.`
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setTimeout(() => {
@@ -159,7 +159,7 @@ const JanjiTemu = () => {
         )}
 
         {/* Back Link */}
-        <button className="jt-back-link" onClick={() => navigate(`/card/${id}`)}>
+        <button className="jt-back-link" onClick={() => navigate(`/kartu/${card?.slug || id}`)}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
@@ -236,7 +236,7 @@ const JanjiTemu = () => {
             <div className="submitted-actions-row">
               <button
                 className="jt-success-btn"
-                onClick={() => navigate(`/card/${id}`)}
+                onClick={() => navigate(`/kartu/${card?.slug || id}`)}
               >
                 ← Return to Card Profile
               </button>
