@@ -430,7 +430,6 @@ const AdminPengguna = () => {
             {/* Header Row */}
             <div className="admin-page-header">
               <div>
-                <div className="badge-tag">Functional Requirement FR-13</div>
                 <h1 className="admin-page-title">Manage Registered Users</h1>
                 <p className="admin-page-desc">
                   Manage Politeknik Negeri Batam internal user accounts, add new accounts, and configure access permissions (activate or deactivate accounts).
