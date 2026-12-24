@@ -212,12 +212,7 @@ const PublicCard = () => {
                 )}
 
                 {card.twitterX && (
-                  <a
-                    href={card.twitterX.startsWith('http') ? card.twitterX : `https://x.com/${card.twitterX.replace(/^@/, '')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="action-contact-card"
-                  >
+                  <div className="action-contact-card">
                     <span className="contact-icon" style={{ display: 'inline-flex', alignItems: 'center', fontWeight: 800 }}>
                       𝕏
                     </span>
@@ -225,17 +220,11 @@ const PublicCard = () => {
                       <span className="contact-type">X / Twitter</span>
                       <span className="contact-val">{card.twitterX.startsWith('@') ? card.twitterX : `@${card.twitterX}`}</span>
                     </div>
-                    <span className="contact-arrow">Follow</span>
-                  </a>
+                  </div>
                 )}
 
                 {card.facebook && (
-                  <a
-                    href={card.facebook.startsWith('http') ? card.facebook : `https://facebook.com/${card.facebook}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="action-contact-card"
-                  >
+                  <div className="action-contact-card">
                     <span className="contact-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
                       <LanguageIcon sx={{ fontSize: 20 }} />
                     </span>
@@ -243,17 +232,11 @@ const PublicCard = () => {
                       <span className="contact-type">Facebook</span>
                       <span className="contact-val">{card.facebook.replace(/^https?:\/\/(www\.)?facebook\.com\//, '')}</span>
                     </div>
-                    <span className="contact-arrow">View</span>
-                  </a>
+                  </div>
                 )}
 
                 {card.linkedin && (
-                  <a
-                    href={card.linkedin.startsWith('http') ? card.linkedin : `https://linkedin.com/in/${card.linkedin}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="action-contact-card"
-                  >
+                  <div className="action-contact-card">
                     <span className="contact-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
                       <WorkIcon sx={{ fontSize: 20 }} />
                     </span>
@@ -261,8 +244,7 @@ const PublicCard = () => {
                       <span className="contact-type">LinkedIn Profile</span>
                       <span className="contact-val">{card.linkedin}</span>
                     </div>
-                    <span className="contact-arrow">Visit</span>
-                  </a>
+                  </div>
                 )}
 
                 {card.portofolio && (

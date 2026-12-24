@@ -87,42 +87,12 @@ const DigitalCardBadge = ({ card, qrUrl, elementId = 'printable-card' }) => {
                 <span className="contact-text">{card.email}</span>
               </div>
             )}
-            {card?.instagram && (
-              <div className="contact-row">
-                <span className="icon-badge" style={{ display: 'inline-flex', alignItems: 'center' }}>
-                  <InstagramIcon sx={{ fontSize: 13 }} />
-                </span>
-                <span className="contact-text">{card.instagram.startsWith('@') ? card.instagram : `@${card.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, '')}`}</span>
-              </div>
-            )}
-            {card?.twitterX && (
-              <div className="contact-row">
-                <span className="icon-badge" style={{ fontWeight: 800, fontSize: '0.75rem', lineHeight: 1 }}>𝕏</span>
-                <span className="contact-text">{card.twitterX.startsWith('@') ? card.twitterX : `@${card.twitterX}`}</span>
-              </div>
-            )}
-            {card?.facebook && (
-              <div className="contact-row">
-                <span className="icon-badge" style={{ display: 'inline-flex', alignItems: 'center' }}>
-                  <LanguageIcon sx={{ fontSize: 13 }} />
-                </span>
-                <span className="contact-text">fb/{card.facebook.replace(/^https?:\/\/(www\.)?facebook\.com\//, '')}</span>
-              </div>
-            )}
             {card?.linkedin && (
               <div className="contact-row">
                 <span className="icon-badge" style={{ display: 'inline-flex', alignItems: 'center' }}>
                   <WorkIcon sx={{ fontSize: 13 }} />
                 </span>
                 <span className="contact-text">in/{card.linkedin}</span>
-              </div>
-            )}
-            {card?.portofolio && (
-              <div className="contact-row">
-                <span className="icon-badge" style={{ display: 'inline-flex', alignItems: 'center' }}>
-                  <LanguageIcon sx={{ fontSize: 13 }} />
-                </span>
-                <span className="contact-text">{card.portofolio.replace(/^https?:\/\//, '')}</span>
               </div>
             )}
           </div>

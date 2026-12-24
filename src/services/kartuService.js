@@ -33,6 +33,8 @@ const mapRowToCard = (row) => {
     jabatan,
     unit,
     instansi: unit,
+    email: row.email || '',
+    telepon: row.nomor_telepon || row.telepon || '',
     foto,
     photoUrl: foto,
     tampilPublik,
