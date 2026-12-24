@@ -54,6 +54,8 @@ const Login = () => {
 
       if (userRole === 'admin') {
         navigate('/admin');
+      } else if (data.user?.status_kartu === 'Belum Lengkap') {
+        navigate('/kartu-nama');
       } else {
         navigate('/home');
       }

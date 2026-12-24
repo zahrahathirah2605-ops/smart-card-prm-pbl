@@ -97,15 +97,6 @@ const Home = () => {
                   </>
                 )}
               </button>
-
-              <button
-                className="btn-preview-link"
-                onClick={() => navigate(`/card/${card.id}`)}
-                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}
-              >
-                <span>Preview Digital Card</span>
-                <LaunchIcon sx={{ fontSize: 16 }} />
-              </button>
             </div>
           </div>
 

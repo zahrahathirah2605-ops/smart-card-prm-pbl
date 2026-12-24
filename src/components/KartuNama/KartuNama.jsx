@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
 import DigitalCardBadge from './DigitalCardBadge';
-import { saveUserCard, exportCardToImage } from '../../utils/cardStorage';
-import { ambilKartuSayaApi } from '../../services/kartuService';
+import { exportCardToImage } from '../../utils/cardStorage';
+import { ambilKartuSayaApi, simpanKartuSayaApi } from '../../services/kartuService';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import SaveIcon from '@mui/icons-material/Save';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
@@ -16,6 +16,7 @@ const KartuNama = () => {
   const fileInputRef = useRef(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [isExporting, setIsExporting] = useState(false);
   const [formData, setFormData] = useState({
     namaLengkap: '',
@@ -89,20 +90,24 @@ const KartuNama = () => {
     ? (formData.namaLengkap.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || cardId)
     : cardId;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const saved = saveUserCard({
-      ...formData,
-      id: computedCardId,
-      photoUrl: photoPreview || ''
-    });
-    if (saved?.id) {
-      setCardId(saved.id);
+    try {
+      const saved = await simpanKartuSayaApi({
+        ...formData,
+        photoUrl: photoPreview || ''
+      });
+      if (saved?.slug || saved?.id) {
+        setCardId(saved.slug || saved.id);
+      }
+      setSaveSuccess(true);
+      setTimeout(() => {
+        setSaveSuccess(false);
+      }, 3000);
+    } catch (err) {
+      setSaveError(err.message || 'Failed to save business card.');
+      setTimeout(() => setSaveError(''), 4000);
     }
-    setSaveSuccess(true);
-    setTimeout(() => {
-      setSaveSuccess(false);
-    }, 3000);
   };
 
   const currentPreviewCard = {
@@ -139,6 +144,13 @@ const KartuNama = () => {
               <p className="kn-section-subtitle">Real-time appearance as partners will see when scanning your QR code</p>
             </div>
             <div className="preview-top-actions">
+              <button
+                type="button"
+                className="btn-back-home-top"
+                onClick={() => navigate('/home')}
+              >
+                ← Back to Home
+              </button>
               <button
                 className="btn-download-pdf-top"
                 onClick={handleDownloadImage}
@@ -205,6 +217,28 @@ const KartuNama = () => {
                 </svg>
                 {photoPreview ? 'Change Photo' : 'Upload Photo'}
               </button>
+              {photoPreview && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhotoPreview(null);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  style={{
+                    marginTop: '0.5rem',
+                    padding: '0.45rem 0.9rem',
+                    borderRadius: '8px',
+                    border: '1px solid #fecaca',
+                    background: '#fef2f2',
+                    color: '#dc2626',
+                    fontWeight: 600,
+                    fontSize: '0.82rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Cancel / Remove Photo
+                </button>
+              )}
             </div>
           </div>
 
@@ -372,7 +406,17 @@ const KartuNama = () => {
                   <span>Save Card Changes</span>
                 </button>
               </div>
-            </form>
+              {saveSuccess && (
+            <div style={{ marginTop: '0.75rem', padding: '0.75rem 1rem', borderRadius: '10px', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', fontWeight: 600, fontSize: '0.9rem' }}>
+              Business card changes saved successfully!
+            </div>
+          )}
+          {saveError && (
+            <div style={{ marginTop: '0.75rem', padding: '0.75rem 1rem', borderRadius: '10px', background: '#fef2f2', color: '#991b1b', border: '1px solid #fecaca', fontWeight: 600, fontSize: '0.9rem' }}>
+              {saveError}
+            </div>
+          )}
+        </form>
           </div>
         </div>
       </main>

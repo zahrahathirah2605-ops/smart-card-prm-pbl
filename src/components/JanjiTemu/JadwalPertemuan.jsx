@@ -198,30 +198,6 @@ const JadwalPertemuan = () => {
       };
     }
 
-    // Default sample fallback
-    if (dayNum === 12) {
-      return {
-        title: 'PRM Coordination Meeting (Approved)',
-        waktu: '09:00 - 10:00 AM',
-        lokasi: 'Polibatam Internal Meeting Room',
-        partner: 'Budi Santoso (Partner CTO)',
-        pengingat: '30 minutes before • 08:30 AM',
-        tag: 'Approved (Confirmed)',
-        status: 'Approved'
-      };
-    }
-    if (dayNum === 15) {
-      return {
-        title: 'PRM Follow-up & MoU Signing (Approved)',
-        waktu: '02:00 - 03:00 PM',
-        lokasi: 'Online (Google Meet / Zoom)',
-        partner: 'Siti Rahma, M.Sc',
-        pengingat: '30 minutes before • 01:30 PM',
-        tag: 'Approved (Confirmed)',
-        status: 'Approved'
-      };
-    }
-
     return null;
   };
 
@@ -249,27 +225,7 @@ const JadwalPertemuan = () => {
           dateRef,
           fullDate
         };
-      }),
-    {
-      dayCode: 'MON',
-      dateNum: '12',
-      monthCode: MONTH_NAMES_EN[viewMonth].slice(0, 3).toUpperCase(),
-      title: 'PRM Coordination (Confirmed)',
-      waktuLokasi: '09:00–10:00 AM • Meeting Room',
-      pengingat: 'Reminder: 30 minutes before',
-      dateRef: 12,
-      fullDate: new Date(viewYear, viewMonth, 12, 10, 0, 0)
-    },
-    {
-      dayCode: 'THU',
-      dateNum: '15',
-      monthCode: MONTH_NAMES_EN[viewMonth].slice(0, 3).toUpperCase(),
-      title: 'PRM Follow-up (Confirmed)',
-      waktuLokasi: '02:00–03:00 PM • Online',
-      pengingat: 'Reminder: 30 minutes before',
-      dateRef: 15,
-      fullDate: new Date(viewYear, viewMonth, 15, 15, 0, 0)
-    }
+      })
   ];
 
   // Sesuai permintaan: Hilangkan agenda yang sudah lewat harinya (hanya tampilkan agenda yang mendatang / hari ini ke depan)
@@ -519,7 +475,7 @@ const JadwalPertemuan = () => {
                     No scheduled meetings on {MONTH_NAMES_EN[viewMonth]} {selectedDay}, {viewYear}.
                   </p>
                   <p className="empty-sub">
-                    Click on the 12th or 15th to view sample confirmed PRM agendas.
+                    Select a date with a scheduled meeting to view its details.
                   </p>
                 </div>
               )}

@@ -33,6 +33,8 @@ const mapRowToCard = (row) => {
     jabatan,
     unit,
     instansi: unit,
+    email: row.email || '',
+    telepon: row.nomor_telepon || row.telepon || '',
     foto,
     photoUrl: foto,
     tampilPublik,
@@ -276,6 +278,23 @@ export const hapusKontakRelasiApi = async (id) => {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || 'Gagal menghapus kontak relasi.');
+  }
+  return data;
+};
+
+export const ubahPasswordApi = async (oldPassword, newPassword) => {
+  const token = localStorage.getItem('smart_card_token');
+  const res = await fetch(`${API_URL}/ubah-password`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ oldPassword, newPassword }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to update password.');
   }
   return data;
 };

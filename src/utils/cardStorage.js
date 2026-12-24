@@ -263,7 +263,6 @@ export const exportCardToImage = async (elementId, card, format = 'png') => {
     return true;
   } catch (error) {
     console.error('Failed to generate card image:', error);
-    alert(`Gagal mengunduh gambar kartu: ${error?.message || 'Unknown error'}`);
     return false;
   }
 };

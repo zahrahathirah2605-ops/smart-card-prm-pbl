@@ -131,6 +131,28 @@ const KelolaPRM = () => {
       await perbaruiStatusJanjiTemuApi(selectedItem.id, statusText, reasonInput);
       await loadData();
 
+      const recipientEmail = selectedItem.emailPemohon || 'partner@eksternal.com';
+      const recipientName = selectedItem.pemohon || selectedItem.pengaju || 'Partner';
+      const statusSubject = actionType === 'accept' ? 'APPROVED' : 'DECLINED';
+      const subject = encodeURIComponent(`[PRM Notification] Appointment Confirmation: ${statusSubject} - ${userProfile?.namaLengkap || 'Polibatam'}`);
+      const bodyText = encodeURIComponent(
+`Hello ${recipientName},
+
+Thank you for requesting an appointment through our Smart Business Card & PRM system.
+We are writing to inform you that your meeting proposal regarding "${selectedItem.permintaan}" has been: ${statusSubject}.
+
+Host Notes / Instructions:
+"${reasonInput || '(Request has been reviewed)'}"
+${actionType === 'accept' && additionalNote ? `\nLocation / Meeting Link: ${additionalNote}` : ''}
+
+Proposed Time: ${selectedItem.date || 'To be scheduled'} (${selectedItem.jam || 'Working hours'})
+Host: ${userProfile?.namaLengkap || 'Campus Member'} (${userProfile?.instansi || 'Politeknik Negeri Batam'})
+
+Best regards,
+Smart Business Card & PRM System`
+      );
+      window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${recipientEmail}&su=${subject}&body=${bodyText}`, '_blank');
+
       setIsModalOpen(false);
       setNotificationBanner({
         type: actionType,
@@ -617,52 +639,7 @@ const KelolaPRM = () => {
             </div>
 
             {/* Modal Actions */}
-            <div className="prm-modal-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <div>
-                <button
-                  type="button"
-                  style={{
-                    background: '#ffffff',
-                    border: '1.5px solid #ea4335',
-                    color: '#ea4335',
-                    padding: '0.5rem 0.95rem',
-                    borderRadius: '8px',
-                    fontWeight: 600,
-                    fontSize: '0.82rem',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                  title="Open official Gmail draft to send a real email directly"
-                  onClick={() => {
-                    const recipientEmail = selectedItem.emailPemohon || 'partner@eksternal.com';
-                    const recipientName = selectedItem.pemohon || selectedItem.pengaju || 'Partner';
-                    const statusSubject = actionType === 'accept' ? 'APPROVED' : 'DECLINED';
-                    const subject = encodeURIComponent(`[PRM Notification] Appointment Confirmation: ${statusSubject} - ${userProfile?.namaLengkap || 'Polibatam'}`);
-                    const bodyText = encodeURIComponent(
-`Hello ${recipientName},
-
-Thank you for requesting an appointment through our Smart Business Card & PRM system.
-We are writing to inform you that your meeting proposal regarding "${selectedItem.permintaan}" has been: ${statusSubject}.
-
-Host Notes / Instructions:
-"${reasonInput || '(Request has been reviewed)'}"
-${actionType === 'accept' && additionalNote ? `\nLocation / Meeting Link: ${additionalNote}` : ''}
-
-Proposed Time: ${selectedItem.date || 'To be scheduled'} (${selectedItem.jam || 'Working hours'})
-Host: ${userProfile?.namaLengkap || 'Campus Member'} (${userProfile?.instansi || 'Politeknik Negeri Batam'})
-
-Best regards,
-Smart Business Card & PRM System`
-                    );
-                    window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${recipientEmail}&su=${subject}&body=${bodyText}`, '_blank');
-                  }}
-                >
-                  Open Draft in Gmail
-                </button>
-              </div>
-
+            <div className="prm-modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.75rem' }}>
               <div style={{ display: 'flex', gap: '0.75rem' }}>
                 <button 
                   type="button" 

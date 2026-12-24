@@ -2,13 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
-import { getUserCard, saveUserCard } from '../../utils/cardStorage';
-import { changeUserPassword } from '../../utils/adminStorage';
+import { ambilKartuSayaApi, simpanKartuSayaApi, ubahPasswordApi } from '../../services/kartuService';
 import './Profile.css';
 
 const Profile = () => {
   const navigate = useNavigate();
-  const [profile, setProfile] = useState(() => getUserCard());
+  const [profile, setProfile] = useState({});
   const [isEditing, setIsEditing] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [formData, setFormData] = useState({
@@ -33,37 +32,49 @@ const Profile = () => {
   const [isChangingPass, setIsChangingPass] = useState(false);
 
   useEffect(() => {
-    const current = getUserCard();
-    setProfile(current);
-    setFormData({
-      namaLengkap: current.namaLengkap || '',
-      email: current.email || '',
-      nimNik: current.nimNik || '',
-      instansi: current.instansi || 'Politeknik Negeri Batam',
-      jabatan: current.jabatan || '',
-      telepon: current.telepon || '',
-      linkedin: current.linkedin || '',
-      bio: current.bio || ''
-    });
+    let isMounted = true;
+    ambilKartuSayaApi()
+      .then((current) => {
+        if (!isMounted || !current) return;
+        setProfile(current);
+        setFormData({
+          namaLengkap: current.namaLengkap || '',
+          email: current.email || '',
+          nimNik: current.nimNik || '',
+          instansi: current.instansi || 'Politeknik Negeri Batam',
+          jabatan: current.jabatan || '',
+          telepon: current.telepon || '',
+          linkedin: current.linkedin || '',
+          bio: current.bio || ''
+        });
+      })
+      .catch((err) => {
+        console.error('Gagal memuat profil:', err);
+      });
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    const updated = saveUserCard({
-      ...profile,
-      ...formData
-    });
-    setProfile(updated);
-    setIsEditing(false);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
+    try {
+      const updated = await simpanKartuSayaApi({
+        ...profile,
+        ...formData
+      });
+      setProfile(updated);
+      setIsEditing(false);
+    } catch (err) {
+      console.error('Failed to save profile:', err);
+    }
   };
 
-  const handlePasswordSubmit = (e) => {
+  const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setPasswordMsg({ type: '', text: '' });
 
@@ -83,20 +94,19 @@ const Profile = () => {
     }
 
     setIsChangingPass(true);
-    setTimeout(() => {
-      const result = changeUserPassword(profile.email, passwordData.oldPassword, passwordData.newPassword);
+    try {
+      const result = await ubahPasswordApi(passwordData.oldPassword, passwordData.newPassword);
+      setPasswordMsg({ type: 'success', text: result.message || 'Password updated successfully.' });
+      setPasswordData({ oldPassword: '', newPassword: '', confirmPassword: '' });
+      setTimeout(() => {
+        setIsPasswordModalOpen(false);
+        setPasswordMsg({ type: '', text: '' });
+      }, 2000);
+    } catch (err) {
+      setPasswordMsg({ type: 'error', text: err.message || 'Failed to update password.' });
+    } finally {
       setIsChangingPass(false);
-      if (result.success) {
-        setPasswordMsg({ type: 'success', text: result.message });
-        setPasswordData({ oldPassword: '', newPassword: '', confirmPassword: '' });
-        setTimeout(() => {
-          setIsPasswordModalOpen(false);
-          setPasswordMsg({ type: '', text: '' });
-        }, 2500);
-      } else {
-        setPasswordMsg({ type: 'error', text: result.message });
-      }
-    }, 500);
+    }
   };
 
   return (
@@ -162,11 +172,16 @@ const Profile = () => {
             <input
               type="checkbox"
               checked={profile.tampilPublik !== false}
-              onChange={(e) => {
-                const updated = saveUserCard({ ...profile, tampilPublik: e.target.checked });
-                setProfile(updated);
-                setSaveSuccess(true);
-                setTimeout(() => setSaveSuccess(false), 2500);
+              onChange={async (e) => {
+                const nextValue = e.target.checked;
+                try {
+                  const updated = await simpanKartuSayaApi({ ...profile, tampilPublik: nextValue });
+                  setProfile(updated);
+                  setSaveSuccess(true);
+                  setTimeout(() => setSaveSuccess(false), 2500);
+                } catch (err) {
+                  console.error('Gagal memperbarui visibilitas kartu:', err);
+                }
               }}
               style={{ width: '20px', height: '20px', accentColor: '#12417D', cursor: 'pointer' }}
             />
@@ -293,7 +308,7 @@ const Profile = () => {
               <button
                 type="button"
                 className="btn-full-action"
-                onClick={() => navigate(`/card/${profile.id}`)}
+                onClick={() => navigate(`/kartu/${profile.slug || profile.id}`)}
               >
                 View Public Digital Card →
               </button>
