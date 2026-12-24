@@ -1,30 +1,59 @@
-# React + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
 # smart-card-prm-pbl
-Aplikasi Smart Business Card &amp; Professional Relationship Management (PRM) merupakan aplikasi berbasis web responsif (mobile-friendly) yang memungkinkan pengguna membuat, membagikan, menyimpan, dan mengelola kartu nama digital serta relasi profesional.
+
+Aplikasi Smart Business Card & Professional Relationship Management (PRM) merupakan aplikasi berbasis web responsif (mobile-friendly) yang memungkinkan pengguna membuat, membagikan, menyimpan, dan mengelola kartu nama digital serta relasi profesional.
+
+## Teknologi
+React.js (Vite), Node.js + Express, MySQL
+
+## Cara Instalasi
+1. Clone repositori dan pasang dependensi frontend:
+   ```bash
+   git clone https://github.com/zahrahathirah2605-ops/smart-card-prm-pbl.git
+   cd smart-card-prm-pbl
+   npm install
+   ```
+2. Salin `.env.frontend.example` menjadi `.env` di folder utama.
+3. Buat database MySQL bernama `smart_business_card_prm`, salin `server/.env.example` menjadi `server/.env`, lalu jalankan backend:
+   ```bash
+   cd server
+   npm install
+   npm start
+   ```
+4. Di terminal lain, dari folder utama, jalankan frontend:
+   ```bash
+   npm run dev
+   ```
+5. Buka `http://localhost:5173`.
+
+## Variabel Lingkungan
+
+### Frontend
+```env
+VITE_API_URL=http://localhost:5000/api
+VITE_USE_MOCK=false
+```
+
+### Backend (`server/.env`)
+```env
+DB_HOST=localhost
+DB_USER=root
+DB_NAME=smart_business_card_prm
+PORT=5000
+```
+
+## Akun Uji
+| Peran | Email | Kata sandi |
+| --- | --- | --- |
+| Admin | [-] | [-] |
+| Pengguna internal | [-] | [-] |
 
 ## Kebutuhan Fungsional Tambahan (PRM Notifications)
 
 ### FR-PRM-04: Notifikasi Email Otomatis & Alasan Status Janji Temu
-Sistem memiliki kemampuan untuk mengirimkan notifikasi email secara otomatis ke alamat email pihak eksternal saat status pengajuan janji temu dikonfirmasi (**Disetujui / Ditolak**).
+Sistem mengirimkan notifikasi email otomatis ke pihak eksternal saat status janji temu dikonfirmasi (**Disetujui / Ditolak**).
 
-1. **Alur & Tahapan Kerja (Workflow):**
-   - **Langkah 1 (Pengajuan):** Pihak eksternal mengajukan janji temu melalui tautan/scan kartu nama digital dan mencantumkan alamat email aktif beserta agenda pertemuan.
-   - **Langkah 2 (Peninjauan Masuk):** Pengajuan masuk ke halaman **Kelola PRM** pengguna / host.
-   - **Langkah 3 (Pengambilan Keputusan & Input Alasan):** Host menekan tombol **Setujui** atau **Tolak**. Sistem menampilkan modal interaktif untuk menginputkan alasan/catatan resmi (misal: link Google Meet/ruang rapat untuk disetujui, atau alasan bentrok jadwal untuk ditolak).
-   - **Langkah 4 (Pengiriman Email Otomatis):** Sistem memproses pembaruan status dan secara otomatis mengirimkan email notifikasi ke alamat email pihak eksternal berisi status keputusan dan alasan dari host.
-   - **Langkah 5 (Pencatatan Riwayat):** Riwayat keputusan dan status pengiriman email tercatat di menu **Riwayat PRM**.
+1. **Pengajuan:** Pihak eksternal mengajukan janji temu melalui tautan/scan kartu nama digital dengan mencantumkan email aktif dan agenda.
+2. **Peninjauan:** Pengajuan masuk ke halaman **Kelola PRM** milik host.
+3. **Keputusan:** Host menekan **Setujui** atau **Tolak**, lalu mengisi alasan/catatan (misalnya link Google Meet, ruang rapat, atau bentrok jadwal).
+4. **Email otomatis:** Sistem memperbarui status dan mengirim keputusan beserta alasannya ke email pihak eksternal.
+5. **Riwayat:** Keputusan dan status pengiriman email tercatat di **Riwayat PRM**.
