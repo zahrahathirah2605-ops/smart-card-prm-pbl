@@ -21,6 +21,7 @@ import AdminTambahPengguna from './components/Admin/AdminTambahPengguna';
 
 import ProtectedRoute from './components/Auth/ProtectedRoute';
 import AdminErrorBoundary from './components/Common/AdminErrorBoundary';
+import { NotificationProvider } from './context/NotificationContext';
 import KelolaPRM from './components/KelolaPRM/KelolaPRM';
 import KontakRelasi from './components/KontakRelasi/KontakRelasi';
 import TambahKontakEksternal from './components/KontakRelasi/TambahKontakEksternal';
@@ -29,6 +30,7 @@ import './App.css';
 
 function App() {
   return (
+    <NotificationProvider>
     <Router>
       <Routes>
         {/* Public Visitor Routes */}
@@ -165,6 +167,7 @@ function App() {
         />
       </Routes>
     </Router>
+    </NotificationProvider>
   );
 }
 

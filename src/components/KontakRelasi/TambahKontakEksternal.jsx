@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
 import { simpanKontakRelasiApi } from '../../services/kartuService';
+import { useNotification } from '../../context/NotificationContext';
 import './TambahKontakEksternal.css';
 
 const STORAGE_KEY_RELATION_CONTACTS = 'smart_card_relation_contacts';
 
 const TambahKontakEksternal = () => {
   const navigate = useNavigate();
+  const { showToast } = useNotification();
   const fileInputRef = useRef(null);
 
   const [formData, setFormData] = useState({
@@ -185,12 +187,14 @@ const TambahKontakEksternal = () => {
       catatan: formData.catatan_pertemuan.trim() || null,
     })
       .then(() => {
+        showToast(`Contact "${formData.nama_lengkap.trim()}" saved successfully!`, 'success');
         navigate('/kontak-relasi', {
           state: { successMessage: `Contact "${formData.nama_lengkap.trim()}" saved successfully!` }
         });
       })
       .catch((err) => {
-        setErrors((prev) => ({ ...prev, general: err.message || 'Gagal menyimpan kontak relasi.' }));
+        const msg = err.message || 'Gagal menyimpan kontak relasi.';
+        showToast(msg, msg.toLowerCase().includes('sudah ada') || msg.toLowerCase().includes('exists') ? 'warning' : 'error');
       })
       .finally(() => {
         setIsSubmitting(false);
