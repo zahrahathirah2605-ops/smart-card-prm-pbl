@@ -16,6 +16,7 @@ import RiwayatPRM from './components/RiwayatPRM/RiwayatPRM';
 import AdminHome from './components/Admin/AdminHome';
 import AdminPengguna from './components/Admin/AdminPengguna';
 import AdminAktivitas from './components/Admin/AdminAktivitas';
+import AdminKartu from './components/Admin/AdminKartu';
 import AdminTambahPengguna from './components/Admin/AdminTambahPengguna';
 
 import ProtectedRoute from './components/Auth/ProtectedRoute';
@@ -114,6 +115,14 @@ function App() {
         />
 
         {/* Protected Admin Routes */}
+        <Route
+          path="/admin/kartu"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <AdminErrorBoundary><AdminKartu /></AdminErrorBoundary>
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/admin"
           element={

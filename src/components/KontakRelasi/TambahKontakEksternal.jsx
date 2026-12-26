@@ -181,6 +181,8 @@ const TambahKontakEksternal = () => {
       telepon: formData.telepon.trim(),
       email: formData.email.trim(),
       asal: 'External Physical Card',
+      foto_kartu: formData.foto_kartu || null,
+      catatan: formData.catatan_pertemuan.trim() || null,
     })
       .then(() => {
         navigate('/kontak-relasi', {
