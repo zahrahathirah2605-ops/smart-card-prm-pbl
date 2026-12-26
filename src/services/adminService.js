@@ -59,3 +59,28 @@ export const deleteAdminUserApi = async (id) => {
   });
   return handleApiResponse(res);
 };
+
+export const getAdminCardsApi = async (cari = '') => {
+  const res = await fetch(`${API_URL}/admin/kartu?cari=${encodeURIComponent(cari)}`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await handleApiResponse(res);
+  return Array.isArray(data) ? data : [];
+};
+
+export const updateAdminCardVisibilityApi = async (id, tampilPublik) => {
+  const res = await fetch(`${API_URL}/admin/kartu/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ tampilPublik }),
+  });
+  return handleApiResponse(res);
+};
+
+export const getAdminActivitiesApi = async () => {
+  const res = await fetch(`${API_URL}/admin/aktivitas`, {
+    headers: getAuthHeaders(),
+  });
+  const data = await handleApiResponse(res);
+  return Array.isArray(data) ? data : [];
+};
