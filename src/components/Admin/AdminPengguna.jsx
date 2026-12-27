@@ -123,8 +123,8 @@ const AdminPengguna = () => {
       return;
     }
 
-    if (cleanPassword.length < 8) {
-      showAlertModal('Invalid Password Length', 'Password must be at least 8 characters long!', 'warning');
+    if (cleanPassword.length < 6) {
+      showAlertModal('Invalid Password Length', 'Password must be at least 6 characters long!', 'warning');
       return;
     }
 
@@ -391,8 +391,8 @@ const AdminPengguna = () => {
                   <input
                     type="password"
                     required
-                    minLength={8}
-                    placeholder="Minimum 8 characters"
+                    minLength={6}
+                    placeholder="Minimum 6 characters"
                     value={addFormData.password}
                     onChange={(e) => setAddFormData({ ...addFormData, password: e.target.value })}
                     style={{ padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '0.95rem', fontFamily: 'inherit' }}

@@ -319,6 +319,8 @@ Smart Business Card & PRM System`
                   const namaPemohon = item.pemohon || item.pengaju || 'External Partner';
                   const emailTujuan = item.emailPemohon || 'external@partner.com';
                   const isPending = item.status === 'Pending Confirmation' || item.status === 'Menunggu Konfirmasi';
+                  const apptDt = item.date ? new Date(`${item.date}T${(item.jam || '23:59').slice(0, 5)}:00`) : null;
+                  const isExpired = Boolean(apptDt && !Number.isNaN(apptDt.getTime()) && apptDt.getTime() < Date.now());
 
                   return (
                     <tr
@@ -376,18 +378,27 @@ Smart Business Card & PRM System`
                           <div className="prm-action-btns">
                             <button 
                               className="btn-accept"
-                              title="Accept and transmit confirmation email to partner"
-                              onClick={() => openActionModal(item, 'accept')}
+                              disabled={isExpired}
+                              style={isExpired ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+                              title={isExpired ? 'Appointment date has passed' : 'Accept and transmit confirmation email to partner'}
+                              onClick={() => !isExpired && openActionModal(item, 'accept')}
                             >
                               Accept
                             </button>
                             <button 
                               className="btn-reject"
-                              title="Decline and send reason note via email"
-                              onClick={() => openActionModal(item, 'reject')}
+                              disabled={isExpired}
+                              style={isExpired ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+                              title={isExpired ? 'Appointment date has passed' : 'Decline and send reason note via email'}
+                              onClick={() => !isExpired && openActionModal(item, 'reject')}
                             >
                               Decline
                             </button>
+                            {isExpired && (
+                              <span style={{ fontSize: '0.7rem', color: '#dc2626', fontWeight: 600, marginLeft: '4px' }}>
+                                Expired
+                              </span>
+                            )}
                           </div>
                         ) : (
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
@@ -441,32 +452,42 @@ Smart Business Card & PRM System`
         }
         actions={
           <>
-            {detailItem && (detailItem.status === 'Pending Confirmation' || detailItem.status === 'Menunggu Konfirmasi') && (
+            {detailItem && (detailItem.status === 'Pending Confirmation' || detailItem.status === 'Menunggu Konfirmasi') && (() => {
+              const dt = detailItem.date ? new Date(`${detailItem.date}T${(detailItem.jam || '23:59').slice(0, 5)}:00`) : null;
+              const expired = Boolean(dt && !Number.isNaN(dt.getTime()) && dt.getTime() < Date.now());
+              return (
               <>
                 <button
                   type="button"
                   className="btn-accept"
-                  style={{ padding: '0.55rem 1.1rem' }}
+                  disabled={expired}
+                  style={{ padding: '0.55rem 1.1rem', ...(expired ? { opacity: 0.45, cursor: 'not-allowed' } : {}) }}
+                  title={expired ? 'Appointment date has passed' : undefined}
                   onClick={() => {
+                    if (expired) return;
                     setIsDetailOpen(false);
                     openActionModal(detailItem, 'accept');
                   }}
                 >
-                  Accept Request
+                  {expired ? 'Expired (Cannot Accept)' : 'Accept Request'}
                 </button>
                 <button
                   type="button"
                   className="btn-reject"
-                  style={{ padding: '0.55rem 1.1rem' }}
+                  disabled={expired}
+                  style={{ padding: '0.55rem 1.1rem', ...(expired ? { opacity: 0.45, cursor: 'not-allowed' } : {}) }}
+                  title={expired ? 'Appointment date has passed' : undefined}
                   onClick={() => {
+                    if (expired) return;
                     setIsDetailOpen(false);
                     openActionModal(detailItem, 'reject');
                   }}
                 >
-                  Decline Request
+                  {expired ? 'Expired (Cannot Decline)' : 'Decline Request'}
                 </button>
               </>
-            )}
+              );
+            })()}
             <button
               type="button"
               className="detail-modal-btn-close"

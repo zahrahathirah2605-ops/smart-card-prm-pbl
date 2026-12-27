@@ -49,7 +49,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
     }
 
     if (user.status_akun === 'Nonaktif') {
-      return res.status(403).json({ error: 'Your account has been deactivated by the Administrator.' });
+      return res.status(403).json({ error: 'Your account is inactive. Please contact the Administrator.' });
     }
 
     const token = jwt.sign(
@@ -116,6 +116,7 @@ app.get('/api/publik/kartu', async (req, res) => {
        INNER JOIN users u ON k.id_user = u.id_user
        INNER JOIN pengguna_terdaftar p ON k.id_user = p.id_user
        WHERE k.tampil_publik = 1
+         AND k.status_kartu = 'Lengkap'
          AND u.role = 'pengguna'
          AND p.status_akun = 'Aktif'
          AND (? = '' OR k.nama_lengkap LIKE ? OR k.instansi LIKE ? OR k.jabatan LIKE ?)
@@ -139,7 +140,7 @@ app.get('/api/publik/kartu/:slug', async (req, res) => {
        FROM kartu_nama_digital k
        INNER JOIN users u ON k.id_user = u.id_user
        INNER JOIN pengguna_terdaftar p ON k.id_user = p.id_user
-       WHERE k.slug = ? AND k.tampil_publik = 1 AND u.role = 'pengguna' AND p.status_akun = 'Aktif'
+       WHERE k.slug = ? AND k.tampil_publik = 1 AND k.status_kartu = 'Lengkap' AND u.role = 'pengguna' AND p.status_akun = 'Aktif'
        LIMIT 1`,
       [slug]
     );
@@ -230,6 +231,8 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
         req.user.id_user,
       ]
     );
+
+    await catatLog(req.user.id_user, 'edit_kartu', `Memperbarui kartu nama digital (${cleanNama})`);
 
     res.json({
       id: newSlug,
@@ -353,8 +356,8 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({ error: 'Format email tidak valid.' });
     }
-    if (rawPassword.length < 8) {
-      return res.status(400).json({ error: 'Kata sandi minimal 8 karakter.' });
+    if (rawPassword.length < 6) {
+      return res.status(400).json({ error: 'Kata sandi minimal 6 karakter.' });
     }
 
     const [existing] = await conn.query(
@@ -405,11 +408,13 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
 
     await conn.query(
       `INSERT INTO kartu_nama_digital (id_user, slug, nama_lengkap, jabatan, instansi, email, nomor_telepon, status_kartu, tampil_publik)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'Belum Lengkap', 1)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'Belum Lengkap', 0)`,
       [newUserId, finalSlug, cleanNama, cleanJabatan, cleanInstansi, cleanEmail, cleanTelepon]
     );
 
     await conn.commit();
+
+    await catatLog(req.user.id_user, 'buat_akun', `Admin membuat akun baru (${cleanEmail})`);
 
     res.status(201).json(
       mapAdminUserRow({
@@ -506,6 +511,8 @@ app.put('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, res)
       ]
     );
 
+    await catatLog(req.user.id_user, 'ubah_akun', `Admin memperbarui akun #${targetId} (${cleanEmail || namaLengkap || '-'}) - Status: ${dbStatus}`);
+
     res.json({ id_user: targetId, email: cleanEmail, role: dbRole, nama: namaLengkap, status_akun: dbStatus });
   } catch (err) {
     console.error('Error PUT /api/admin/pengguna/:id:', err);
@@ -539,6 +546,7 @@ app.delete('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, r
     }
 
     await db.query(`DELETE FROM users WHERE id_user = ?`, [targetId]);
+    await catatLog(req.user.id_user, 'hapus_akun', `Admin menghapus akun pengguna #${targetId}`);
     res.json({ message: 'Akun pengguna berhasil dihapus.' });
   } catch (err) {
     console.error('Error DELETE /api/admin/pengguna/:id:', err);
@@ -656,6 +664,8 @@ app.post('/api/janji-temu', async (req, res) => {
       waktu_pertemuan: timeNormalized,
     });
 
+    await catatLog(null, 'ajukan_janji', `Pengunjung (${cleanNama}) mengajukan janji temu kepada ${targetUser.nama_lengkap}`);
+
     res.status(201).json(created);
   } catch (err) {
     console.error('Error POST /api/janji-temu:', err);
@@ -734,7 +744,7 @@ app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
     }
 
     const [rows] = await db.query(
-      `SELECT id_janji, id_user, status FROM janji_pertemuan WHERE id_janji = ? LIMIT 1`,
+      `SELECT id_janji, id_user, status, tanggal_pertemuan, waktu_pertemuan FROM janji_pertemuan WHERE id_janji = ? LIMIT 1`,
       [idJanji]
     );
     if (!rows || rows.length === 0) {
@@ -747,6 +757,15 @@ app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
       return res.status(409).json({ error: `Janji temu ini sudah diproses sebelumnya (${rows[0].status}).` });
     }
 
+    const tglStr = rows[0].tanggal_pertemuan instanceof Date
+      ? rows[0].tanggal_pertemuan.toISOString().slice(0, 10)
+      : String(rows[0].tanggal_pertemuan || '').slice(0, 10);
+    const jamStr = String(rows[0].waktu_pertemuan || '23:59').slice(0, 5);
+    const apptDateTime = new Date(`${tglStr}T${jamStr}:00`);
+    if (tglStr && !Number.isNaN(apptDateTime.getTime()) && apptDateTime.getTime() < Date.now()) {
+      return res.status(400).json({ error: 'This appointment date has already passed and can no longer be processed.' });
+    }
+
     const rawAlasan = alasan_keputusan !== undefined ? alasan_keputusan : alasanRespon;
     const cleanAlasan = rawAlasan && String(rawAlasan).trim() !== '' ? String(rawAlasan).trim() : null;
 
@@ -754,6 +773,8 @@ app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
       `UPDATE janji_pertemuan SET status = ?, alasan_keputusan = ? WHERE id_janji = ? AND id_user = ?`,
       [dbStatus, cleanAlasan, idJanji, req.user.id_user]
     );
+
+    await catatLog(req.user.id_user, 'proses_janji', `Memproses janji temu #${idJanji} menjadi ${dbStatus}`);
 
     res.json({ id: String(idJanji), status: dbStatus === 'Disetujui' ? 'Accepted' : 'Declined', alasanRespon: cleanAlasan || '' });
   } catch (err) {
@@ -866,6 +887,8 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
 
     await conn.commit();
 
+    await catatLog(req.user.id_user, 'simpan_kontak', `Menyimpan kontak relasi (${nama}) - ${asal}`);
+
     res.status(201).json({
       id: result.insertId,
       nama,
@@ -901,6 +924,8 @@ app.delete('/api/kontak/:id', verifikasiToken, async (req, res) => {
     if (result.affectedRows === 0) {
       return res.status(404).json({ error: 'Kontak tidak ditemukan atau bukan milik Anda.' });
     }
+
+    await catatLog(req.user.id_user, 'hapus_kontak', `Menghapus kontak relasi #${idKontak}`);
 
     res.json({ message: 'Kontak berhasil dihapus.', id: idKontak });
   } catch (err) {
@@ -940,6 +965,8 @@ app.put('/api/ubah-password', verifikasiToken, async (req, res) => {
       [hashedNewPassword, req.user.id_user]
     );
 
+    await catatLog(req.user.id_user, 'ubah_password', `Mengubah kata sandi akun`);
+
     res.json({ message: 'Password updated successfully.' });
   } catch (err) {
     console.error('Error PUT /api/ubah-password:', err);
@@ -959,7 +986,8 @@ app.get('/api/admin/kartu', verifikasiToken, hanyaAdmin, async (req, res) => {
        FROM kartu_nama_digital k
        INNER JOIN users u ON k.id_user = u.id_user
        LEFT JOIN pengguna_terdaftar p ON k.id_user = p.id_user
-       WHERE (? = '' OR k.nama_lengkap LIKE ? OR k.email LIKE ? OR k.instansi LIKE ? OR k.jabatan LIKE ?)
+       WHERE k.status_kartu = 'Lengkap'
+         AND (? = '' OR k.nama_lengkap LIKE ? OR k.email LIKE ? OR k.instansi LIKE ? OR k.jabatan LIKE ?)
        ORDER BY k.id_kartu DESC`,
       [cari, like, like, like, like]
     );
@@ -984,6 +1012,8 @@ app.patch('/api/admin/kartu/:id', verifikasiToken, hanyaAdmin, async (req, res) 
     if (result.affectedRows === 0) {
       return res.status(404).json({ error: 'Kartu tidak ditemukan.' });
     }
+    await catatLog(req.user.id_user, 'ubah_visibilitas_kartu', `Admin mengubah visibilitas kartu #${idKartu} menjadi ${tampilPublik ? 'Visible' : 'Hidden'}`);
+
     res.json({ id: idKartu, tampilPublik: Boolean(tampilPublik) });
   } catch (err) {
     console.error('Error PATCH /api/admin/kartu/:id:', err);

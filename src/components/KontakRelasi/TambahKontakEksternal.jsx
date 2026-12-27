@@ -233,12 +233,7 @@ const TambahKontakEksternal = () => {
           </div>
         </div>
 
-        {errors.general && (
-          <div className="external-alert-error">
-            <span>{errors.general}</span>
-            <button type="button" onClick={() => setErrors((prev) => ({ ...prev, general: null }))} aria-label="Close">×</button>
-          </div>
-        )}
+
 
         <form
           onSubmit={handleSubmit}
