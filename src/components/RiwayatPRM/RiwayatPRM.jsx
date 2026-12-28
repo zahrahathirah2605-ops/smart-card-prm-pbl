@@ -5,12 +5,14 @@ import Footer from '../Footer/Footer';
 import DetailModal from '../Common/DetailModal';
 import Pagination from '../Common/Pagination';
 import { ambilJanjiTemuSayaApi, ambilKontakRelasiApi, simpanKontakRelasiApi } from '../../services/kartuService';
+import { useNotification } from '../../context/NotificationContext';
 import './RiwayatPRM.css';
 
 const STORAGE_KEY_RELATION_CONTACTS = 'smart_card_relation_contacts';
 
 const RiwayatPRM = () => {
   const navigate = useNavigate();
+  const { showToast } = useNotification();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [riwayatData, setRiwayatData] = useState([]);
@@ -359,7 +361,7 @@ const RiwayatPRM = () => {
 
     const loggedRole = localStorage.getItem('smart_card_logged_role');
     if (!loggedRole) {
-      alert('Please log in first to save this contact to your relations directory.');
+      showToast('Please log in first to save this contact to your relations directory.', 'warning');
       return;
     }
 
@@ -380,18 +382,11 @@ const RiwayatPRM = () => {
         asal: 'PRM History',
       });
       await loadSavedContacts();
-      setToastMessage({
-        type: 'success',
-        text: `Contact "${candidateName}" (${candidateOrg}) successfully saved to Relationship Contacts!`
-      });
-      setTimeout(() => setToastMessage(null), 4500);
+      showToast(`Contact "${candidateName}" (${candidateOrg}) successfully saved to Relationship Contacts!`, 'success');
     } catch (err) {
       await loadSavedContacts();
-      setToastMessage({
-        type: 'info',
-        text: err.message || `Contact "${candidateName}" could not be saved.`
-      });
-      setTimeout(() => setToastMessage(null), 4500);
+      const msg = err.message || `Contact "${candidateName}" could not be saved.`;
+      showToast(msg, msg.toLowerCase().includes('sudah ada') || msg.toLowerCase().includes('exists') ? 'warning' : 'error');
     }
   };
 

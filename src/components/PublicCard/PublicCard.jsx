@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import PublicNavbar from '../Navbar/PublicNavbar';
 import Footer from '../Footer/Footer';
 import DigitalCardBadge from '../KartuNama/DigitalCardBadge';
@@ -20,6 +20,7 @@ import './PublicCard.css';
 
 const PublicCard = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { id, slug } = useParams();
   const targetSlugOrId = slug || id;
   const [card, setCard] = useState(null);
@@ -93,20 +94,32 @@ const PublicCard = () => {
             Maaf, kartu nama digital dengan tautan tersebut tidak tersedia atau sudah tidak aktif.
           </p>
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn-primary-action"
-              onClick={() => navigate('/cari')}
-            >
-              Cari Pegawai / Dosen
-            </button>
-            <button
-              type="button"
-              className="btn-outline-action"
-              onClick={() => navigate('/')}
-            >
-              Kembali ke Beranda
-            </button>
+            {location.state?.from ? (
+              <button
+                type="button"
+                className="btn-primary-action"
+                onClick={() => navigate(location.state.from)}
+              >
+                ← Back to Cards Monitoring
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn-primary-action"
+                  onClick={() => navigate('/cari')}
+                >
+                  Cari Pegawai / Dosen
+                </button>
+                <button
+                  type="button"
+                  className="btn-outline-action"
+                  onClick={() => navigate('/')}
+                >
+                  Kembali ke Beranda
+                </button>
+              </>
+            )}
           </div>
         </div>
         <Footer />
@@ -138,9 +151,9 @@ const PublicCard = () => {
           <button
             type="button"
             className="btn-back-bubble"
-            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/cari'))}
+            onClick={() => navigate(location.state?.from || '/cari')}
           >
-            ← Back
+            {location.state?.from?.includes('tab=cards') ? '← Back to Cards Monitoring' : '← Back to Find Staff'}
           </button>
         </div>
         <div className="page-header-container">

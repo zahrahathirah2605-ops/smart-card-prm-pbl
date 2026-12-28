@@ -4,6 +4,7 @@ import AdminNavbar from './AdminNavbar';
 import Footer from '../Footer/Footer';
 import Pagination from '../Common/Pagination';
 import { getAdminActivitiesApi, getAdminCardsApi } from '../../services/adminService';
+import { jsPDF } from 'jspdf';
 import { QRCodeSVG } from 'qrcode.react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import CloseIcon from '@mui/icons-material/Close';
@@ -41,10 +42,10 @@ const AdminAktivitas = () => {
     if (logsRes.status === 'fulfilled' && Array.isArray(logsRes.value)) {
       const mapKategori = (akt = '') => {
         const a = String(akt).toLowerCase();
-        if (a.includes('login') || a.includes('auth') || a.includes('password')) return 'Authentication';
+        if (a.includes('login') || a.includes('auth')) return 'Authentication';
         if (a.includes('kartu') || a.includes('card')) return 'Business Card';
         if (a.includes('janji') || a.includes('kontak') || a.includes('prm')) return 'PRM Interaction';
-        if (a.includes('akun') || a.includes('user')) return 'User Management';
+        if (a.includes('akun') || a.includes('user') || a.includes('password')) return 'Account Access';
         return 'System';
       };
       const normalized = logsRes.value.map((row) => {
@@ -138,28 +139,42 @@ const AdminAktivitas = () => {
     showNotification(`New activity from ${randomEvent.aktor} logged to the system!`);
   };
 
-  // Export logs to CSV
+  // Export logs to PDF
   const handleExportCSV = () => {
-    const header = ['ID', 'Time', 'Actor', 'Email', 'Category', 'Activity', 'Status'];
-    const rows = logs.map(l => [
-      `"${l.id}"`,
-      `"${l.timestamp}"`,
-      `"${l.aktor}"`,
-      `"${l.email}"`,
-      `"${l.kategori}"`,
-      `"${l.aksi.replace(/"/g, '""')}"`,
-      `"${l.status}"`
-    ]);
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+    doc.setFontSize(14);
+    doc.text('Smart Business Card & PRM - Activity Audit Logs', 40, 40);
+    doc.setFontSize(9);
+    doc.text(`Generated: ${new Date().toLocaleString('en-GB')}  |  Total: ${logs.length} logs`, 40, 56);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [header.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Activity_Logs_SmartCard_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showNotification('Activity logs CSV file downloaded successfully!');
+    let y = 80;
+    doc.setFontSize(8);
+    doc.setFont(undefined, 'bold');
+    doc.text('ID', 40, y);
+    doc.text('Time', 95, y);
+    doc.text('Actor', 195, y);
+    doc.text('Email', 300, y);
+    doc.text('Category', 450, y);
+    doc.text('Activity', 540, y);
+    doc.setFont(undefined, 'normal');
+    y += 14;
+
+    logs.forEach((l) => {
+      if (y > 540) {
+        doc.addPage();
+        y = 40;
+      }
+      doc.text(String(l.id || '-'), 40, y);
+      doc.text(String(l.timestamp || '-').slice(0, 22), 95, y);
+      doc.text(String(l.aktor || '-').slice(0, 22), 195, y);
+      doc.text(String(l.email || '-').slice(0, 30), 300, y);
+      doc.text(String(l.kategori || '-').slice(0, 18), 450, y);
+      doc.text(String(l.aksi || '-').slice(0, 55), 540, y);
+      y += 16;
+    });
+
+    doc.save(`Activity_Logs_SmartCard_${new Date().toISOString().slice(0, 10)}.pdf`);
+    showNotification('Activity logs PDF file downloaded successfully!');
   };
 
   // Filter logs
@@ -209,7 +224,7 @@ const AdminAktivitas = () => {
               Simulate Activity
             </button>
             <button className="btn-primary-audit" onClick={handleExportCSV}>
-              Export CSV Log
+              Export PDF Log
             </button>
           </div>
         </div>
@@ -277,7 +292,10 @@ const AdminAktivitas = () => {
         <div className="admin-tab-nav">
           <button
             className={`admin-tab-btn ${activeTab === 'logs' ? 'active' : ''}`}
-            onClick={() => setActiveTab('logs')}
+            onClick={() => {
+              setActiveTab('logs');
+              navigate('/admin/aktivitas?tab=logs', { replace: true });
+            }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <line x1="8" y1="6" x2="21" y2="6"></line>
@@ -292,7 +310,10 @@ const AdminAktivitas = () => {
 
           <button
             className={`admin-tab-btn ${activeTab === 'cards' ? 'active' : ''}`}
-            onClick={() => setActiveTab('cards')}
+            onClick={() => {
+              setActiveTab('cards');
+              navigate('/admin/aktivitas?tab=cards', { replace: true });
+            }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <rect x="2" y="4" width="20" height="16" rx="2"></rect>
@@ -488,7 +509,11 @@ const AdminAktivitas = () => {
                     <div className="card-monitor-actions">
                       <button
                         className="btn-open-public-card"
-                        onClick={() => navigate(`/card/${u.cardId || 'aprillia-bunga'}`)}
+                        onClick={() =>
+                          navigate(`/kartu/${u.slug || u.cardId || u.id}`, {
+                            state: { from: '/admin/aktivitas?tab=cards' },
+                          })
+                        }
                       >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                           <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>

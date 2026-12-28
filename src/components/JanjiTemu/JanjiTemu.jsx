@@ -5,6 +5,7 @@ import PublicNavbar from '../Navbar/PublicNavbar';
 import Footer from '../Footer/Footer';
 import { getCardById, isUserOwnCard } from '../../utils/cardStorage';
 import { ambilKartuBySlug, kirimJanjiTemu } from '../../services/kartuService';
+import { useNotification } from '../../context/NotificationContext';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import HighlightOffIcon from '@mui/icons-material/HighlightOff';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
@@ -14,6 +15,7 @@ import './JanjiTemu.css';
 
 const JanjiTemu = () => {
   const navigate = useNavigate();
+  const { showToast } = useNotification();
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const sumber = searchParams.get('sumber') || 'qr';
@@ -86,25 +88,12 @@ const JanjiTemu = () => {
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setTopToast({
-        type: 'error',
-        title: 'Form Submission Incomplete!',
-        message: 'Please fill in all required fields (*) marked in red before submitting your request.'
-      });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setTimeout(() => {
-        setTopToast(null);
-      }, 5000);
+      showToast('Please fill in all required fields (*) marked in red before submitting your request.', 'error');
       return;
     }
 
     if (!agreeTerms || !notRobot) {
-      setTopToast({
-        type: 'error',
-        title: 'Verifikasi Diperlukan',
-        message: 'Harap centang persetujuan dan kotak verifikasi "Saya bukan robot" sebelum mengirim.'
-      });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Please check the agreement and "I am not a robot" verification box before submitting.', 'warning');
       return;
     }
 
@@ -120,21 +109,9 @@ const JanjiTemu = () => {
 
       setSubmittedData(saved);
       setIsSubmitted(true);
-      setTopToast({
-        type: 'success',
-        title: 'Appointment Request Submitted!',
-        message: `Your meeting request with ${card?.namaLengkap || card?.nama || 'the card owner'} has been sent. The decision (accepted/declined) will be sent to ${formData.email}.`
-      });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setTimeout(() => {
-        setTopToast(null);
-      }, 4500);
+      showToast(`Appointment request with ${card?.namaLengkap || card?.nama || 'the card owner'} submitted! Decision will be sent to ${formData.email}.`, 'success');
     } catch (err) {
-      setTopToast({
-        type: 'error',
-        title: 'Submission Failed',
-        message: err.message || 'Failed to record your appointment. Please check your details and try again.'
-      });
+      showToast(err.message || 'Failed to record your appointment. Please check your details and try again.', 'error');
     }
   };
 
@@ -159,11 +136,16 @@ const JanjiTemu = () => {
         )}
 
         {/* Back Link */}
-        <button className="jt-back-link" onClick={() => navigate(`/kartu/${card?.slug || id}`)}>
+        <button
+          className="jt-back-link"
+          onClick={() => navigate(sumber === 'pencarian' ? '/cari' : `/kartu/${card?.slug || id}`, { replace: isSubmitted })}
+        >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
-          Back to Digital Business Card {card?.namaLengkap ? `(${card.namaLengkap})` : ''}
+          {sumber === 'pencarian'
+            ? 'Back to Find Staff'
+            : `Back to Digital Business Card ${card?.namaLengkap ? `(${card.namaLengkap})` : ''}`}
         </button>
 
         {/* If user navigates to their own appointment page, inform them */}
@@ -236,9 +218,9 @@ const JanjiTemu = () => {
             <div className="submitted-actions-row">
               <button
                 className="jt-success-btn"
-                onClick={() => navigate(`/kartu/${card?.slug || id}`)}
+                onClick={() => navigate(sumber === 'pencarian' ? '/cari' : `/kartu/${card?.slug || id}`, { replace: true })}
               >
-                ← Return to Card Profile
+                {sumber === 'pencarian' ? '← Back to Find Staff' : '← Return to Card Profile'}
               </button>
             </div>
           </div>

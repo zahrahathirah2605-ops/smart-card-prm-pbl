@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import PublicNavbar from '../Navbar/PublicNavbar';
 import Footer from '../Footer/Footer';
+import Pagination from '../Common/Pagination';
 import { cariKartu } from '../../services/kartuService';
 import SearchIcon from '@mui/icons-material/Search';
 import PersonIcon from '@mui/icons-material/Person';
@@ -19,6 +20,8 @@ const CariPegawai = () => {
   const [hasil, setHasil] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 9;
 
   // Debounce input pencarian (300ms) dan sinkronkan ke query string ?cari=...
   useEffect(() => {
@@ -36,6 +39,7 @@ const CariPegawai = () => {
   // Ambil data dari kartuService saat debouncedKata berubah
   useEffect(() => {
     let isMounted = true;
+    setCurrentPage(1);
     const fetchKartu = async () => {
       setIsLoading(true);
       setErrorMsg('');
@@ -159,8 +163,11 @@ const CariPegawai = () => {
 
         {/* Search Results (Only photo/initials, name, title, unit) */}
         {!isLoading && !errorMsg && hasil.length > 0 && (
+          <>
           <div className="cari-results-grid" aria-label="Faculty and staff search results">
-            {hasil.map((item) => (
+            {hasil
+              .slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+              .map((item) => (
               <article key={item.id} className="cari-card">
                 <div className="cari-card-top">
                   <div className="cari-avatar">
@@ -198,6 +205,18 @@ const CariPegawai = () => {
               </article>
             ))}
           </div>
+          {hasil.length > ITEMS_PER_PAGE && (
+            <Pagination
+              currentPage={currentPage}
+              totalItems={hasil.length}
+              itemsPerPage={ITEMS_PER_PAGE}
+              onPageChange={(page) => {
+                setCurrentPage(page);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          )}
+          </>
         )}
       </main>
 
