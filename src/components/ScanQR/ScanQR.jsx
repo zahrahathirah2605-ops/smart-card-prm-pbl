@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Scanner } from '@yudiel/react-qr-scanner';
+import { BarcodeDetector } from 'barcode-detector/ponyfill';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import Navbar from '../Navbar/Navbar';
 import PublicNavbar from '../Navbar/PublicNavbar';
 import Footer from '../Footer/Footer';
@@ -9,6 +11,7 @@ import './ScanQR.css';
 
 const ScanQR = () => {
   const navigate = useNavigate();
+  const fileInputRef = useRef(null);
   const [error, setError] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [cameraActive, setCameraActive] = useState(true);
@@ -63,7 +66,34 @@ const ScanQR = () => {
 
   const handleError = (err) => {
     console.warn('Camera scan notice:', err);
-    setError('Camera permission is unavailable or blocked. Please grant camera access, or use the Quick Test simulation below.');
+    setError('Camera permission is unavailable or blocked. Please grant camera access, or upload a QR Code image below.');
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+
+    try {
+      setIsProcessing(true);
+      const imageBitmap = await createImageBitmap(file);
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      const barcodes = await detector.detect(imageBitmap);
+      if (imageBitmap.close) imageBitmap.close();
+
+      if (!barcodes || barcodes.length === 0 || !barcodes[0].rawValue) {
+        setError('No QR Code detected in the selected image. Please try a clearer QR Code image.');
+        setIsProcessing(false);
+      } else {
+        processScannedValue(barcodes[0].rawValue);
+      }
+    } catch (err) {
+      console.error('QR image upload error:', err);
+      setError('Failed to read the selected image. Please try another JPG/PNG file.');
+      setIsProcessing(false);
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const handleTestScan = (cardId) => {
@@ -149,6 +179,42 @@ const ScanQR = () => {
           <p className="scan-instruction">
             Align the QR code within the target frame to scan
           </p>
+
+          <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px dashed #cbd5e1', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+            <span style={{ fontSize: '0.82rem', color: '#64748b' }}>
+              Or upload a QR Code image from your device
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              style={{ display: 'none' }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isProcessing}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                padding: '0.6rem 1.2rem',
+                borderRadius: '999px',
+                border: '1.5px solid #12417D',
+                background: '#ffffff',
+                color: '#12417D',
+                fontWeight: 600,
+                fontSize: '0.85rem',
+                cursor: isProcessing ? 'not-allowed' : 'pointer',
+                fontFamily: 'inherit',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              <UploadFileIcon sx={{ fontSize: 18 }} />
+              <span>Upload QR Image</span>
+            </button>
+          </div>
         </div>
       </div>
 
