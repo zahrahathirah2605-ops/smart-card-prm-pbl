@@ -3,12 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import AdminNavbar from './AdminNavbar';
 import Footer from '../Footer/Footer';
 import Pagination from '../Common/Pagination';
-import {
-  getActivityLogs,
-  addActivityLog,
-  getAdminStatistics,
-  getAdminUsers
-} from '../../utils/adminStorage';
+import { getAdminActivitiesApi, getAdminCardsApi } from '../../services/adminService';
 import { QRCodeSVG } from 'qrcode.react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import CloseIcon from '@mui/icons-material/Close';
@@ -25,23 +20,79 @@ const AdminAktivitas = () => {
   const initialTab = searchParams.get('tab') === 'cards' ? 'cards' : 'logs';
 
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [logs, setLogs] = useState(() => getActivityLogs());
-  const [users, setUsers] = useState(() => getAdminUsers());
+  const [logs, setLogs] = useState([]);
+  const [users, setUsers] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [cardsPage, setCardsPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
-  const [stats, setStats] = useState(() => getAdminStatistics());
+  const CARDS_PER_PAGE = 6;
+  const [stats, setStats] = useState({ totalUsers: 0, activeUsers: 0, totalCards: 0 });
 
   const [searchLog, setSearchLog] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [toastMessage, setToastMessage] = useState('');
 
-  const loadAllData = () => {
-    setLogs(getActivityLogs());
-    setUsers(getAdminUsers());
-    setStats(getAdminStatistics());
+  const loadAllData = async () => {
+    const [logsRes, cardsRes] = await Promise.allSettled([
+      getAdminActivitiesApi(),
+      getAdminCardsApi(),
+    ]);
+
+    if (logsRes.status === 'fulfilled' && Array.isArray(logsRes.value)) {
+      const mapKategori = (akt = '') => {
+        const a = String(akt).toLowerCase();
+        if (a.includes('login') || a.includes('auth') || a.includes('password')) return 'Authentication';
+        if (a.includes('kartu') || a.includes('card')) return 'Business Card';
+        if (a.includes('janji') || a.includes('kontak') || a.includes('prm')) return 'PRM Interaction';
+        if (a.includes('akun') || a.includes('user')) return 'User Management';
+        return 'System';
+      };
+      const normalized = logsRes.value.map((row) => {
+        const dt = row.waktu ? new Date(row.waktu) : null;
+        const formattedTime = dt && !Number.isNaN(dt.getTime())
+          ? dt.toLocaleString('en-GB', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : '-';
+        return {
+          id: `LOG-${String(row.id ?? '').padStart(3, '0')}`,
+          aktor: row.aktor || 'System / Visitor',
+          email: row.email || '-',
+          kategori: mapKategori(row.aktivitas),
+          aksi: row.keterangan || row.aktivitas || '-',
+          status: 'Sukses',
+          statusClass: 'log-success',
+          timestamp: formattedTime,
+          waktu: formattedTime,
+        };
+      });
+      setLogs(normalized);
+    } else {
+      setLogs([]);
+    }
+
+    if (cardsRes.status === 'fulfilled' && Array.isArray(cardsRes.value)) {
+      const apiCards = cardsRes.value.map((c) => ({
+        ...c,
+        status: c.statusAkun || (c.tampilPublik ? 'Aktif' : 'Nonaktif'),
+      }));
+      setUsers(apiCards);
+      setStats({
+        totalUsers: apiCards.length,
+        activeUsers: apiCards.filter((c) => c.status === 'Aktif').length,
+        totalCards: apiCards.length,
+      });
+    } else {
+      setUsers([]);
+    }
   };
 
   useEffect(() => {
+    loadAllData();
     const handleStorageChange = () => loadAllData();
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
@@ -146,7 +197,7 @@ const AdminAktivitas = () => {
         {/* Page Header */}
         <div className="admin-page-header">
           <div>
-            <div className="badge-tag">Functional Requirement FR-14</div>
+           
             <h1 className="admin-page-title">Centralized Monitoring & Statistics</h1>
             <p className="admin-page-desc">
               Monitor digital business cards, internal user activity logs, and centralized application usage statistics.
@@ -375,6 +426,14 @@ const AdminAktivitas = () => {
                 onPageChange={setCurrentPage}
               />
             </div>
+            {users.length > CARDS_PER_PAGE && (
+              <Pagination
+                currentPage={cardsPage}
+                totalItems={users.length}
+                itemsPerPage={CARDS_PER_PAGE}
+                onPageChange={(page) => setCardsPage(page)}
+              />
+            )}
           </div>
         )}
 
@@ -382,8 +441,10 @@ const AdminAktivitas = () => {
         {activeTab === 'cards' && (
           <div className="cards-monitoring-section">
             <div className="cards-monitoring-grid">
-              {users.map((u) => {
-                const cardUrl = `${window.location.origin}/card/${u.cardId || 'aprillia-bunga'}`;
+              {users
+                .slice((cardsPage - 1) * CARDS_PER_PAGE, cardsPage * CARDS_PER_PAGE)
+                .map((u) => {
+                  const cardUrl = `${window.location.origin}/kartu/${u.slug || u.cardId || u.id}`;
                 return (
                   <div key={u.id} className="card-monitor-box">
                     <div className="card-monitor-header">
@@ -441,6 +502,14 @@ const AdminAktivitas = () => {
                 );
               })}
             </div>
+            {users.length > CARDS_PER_PAGE && (
+              <Pagination
+                currentPage={cardsPage}
+                totalItems={users.length}
+                itemsPerPage={CARDS_PER_PAGE}
+                onPageChange={(page) => setCardsPage(page)}
+              />
+            )}
           </div>
         )}
       </main>

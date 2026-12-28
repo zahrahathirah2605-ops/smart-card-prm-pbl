@@ -5,12 +5,14 @@ import Footer from '../Footer/Footer';
 import DetailModal from '../Common/DetailModal';
 import Pagination from '../Common/Pagination';
 import { ambilKontakRelasiApi, hapusKontakRelasiApi } from '../../services/kartuService';
+import { useNotification } from '../../context/NotificationContext';
 import './KontakRelasi.css';
 
 const STORAGE_KEY_RELATION_CONTACTS = 'smart_card_relation_contacts';
 
 const KontakRelasi = () => {
   const navigate = useNavigate();
+  const { showToast, confirm } = useNotification();
   const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
   const [sourceFilter, setSourceFilter] = useState('ALL'); // 'ALL' | 'PRM_HISTORY' | 'EXTERNAL_CONTACT'
@@ -120,19 +122,23 @@ const KontakRelasi = () => {
 
   const handleDeleteContact = async (id, nama, e) => {
     if (e) e.stopPropagation();
-    if (window.confirm(`Delete relationship contact "${nama}" from directory?`)) {
-      try {
-        await hapusKontakRelasiApi(id);
-        setKontakData((prev) => prev.filter((c) => c.id !== id));
-        if (selectedDetail && selectedDetail.id === id) {
-          setIsDetailOpen(false);
-        }
-        setAlertMsg({ type: 'success', text: `Contact "${nama}" was successfully removed from relationship directory.` });
-        setTimeout(() => setAlertMsg(null), 3500);
-      } catch (err) {
-        setAlertMsg({ type: 'error', text: err.message || `Failed to delete contact "${nama}".` });
-        setTimeout(() => setAlertMsg(null), 4000);
+    const ok = await confirm({
+      title: 'Delete Relationship Contact',
+      message: `Are you sure you want to delete "${nama}"? This action cannot be undone.`,
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await hapusKontakRelasiApi(id);
+      setKontakData((prev) => prev.filter((c) => c.id !== id));
+      if (selectedDetail && selectedDetail.id === id) {
+        setIsDetailOpen(false);
       }
+      showToast(`Contact "${nama}" was successfully removed.`, 'success');
+    } catch (err) {
+      showToast(err.message || `Failed to delete contact "${nama}".`, 'error');
     }
   };
 

@@ -58,6 +58,8 @@ app.post('/api/login', loginLimiter, async (req, res) => {
       { expiresIn: process.env.JWT_EXPIRES_IN || '1d' }
     );
 
+    await catatLog(user.id_user, 'login', `Login berhasil (${user.email})`);
+
     res.json({
       token,
       user: {
@@ -780,15 +782,35 @@ async function ensureKontakAsalColumn() {
   }
 }
 
+let kartuFisikColumnChecked = false;
+async function ensureKartuFisikLongText() {
+  if (kartuFisikColumnChecked) return;
+  try {
+    const [cols] = await db.query(
+      `SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'kartu_fisik' AND COLUMN_NAME = 'gambar_kartu'`
+    );
+    if (cols.length > 0 && String(cols[0].DATA_TYPE).toLowerCase() !== 'longtext') {
+      await db.query(`ALTER TABLE kartu_fisik MODIFY COLUMN gambar_kartu LONGTEXT NULL`);
+    }
+    kartuFisikColumnChecked = true;
+  } catch (err) {
+    console.error('Gagal memastikan kolom gambar_kartu LONGTEXT:', err.message);
+  }
+}
+
 app.get('/api/kontak', verifikasiToken, async (req, res) => {
   try {
     await ensureKontakAsalColumn();
+    await ensureKartuFisikLongText();
     const [rows] = await db.query(
-      `SELECT id_kontak AS id, nama_relasi AS nama, perusahaan, jabatan, email,
-              nomor_telepon AS telepon, asal, tanggal_disimpan
-       FROM kontak_relasi
-       WHERE id_user = ?
-       ORDER BY tanggal_disimpan DESC`,
+      `SELECT k.id_kontak AS id, k.nama_relasi AS nama, k.perusahaan, k.jabatan, k.email,
+              k.nomor_telepon AS telepon, k.asal, k.tanggal_disimpan,
+              kf.gambar_kartu AS foto_kartu, kf.catatan AS catatan_pertemuan
+       FROM kontak_relasi k
+       LEFT JOIN kartu_fisik kf ON k.id_kontak = kf.id_kontak
+       WHERE k.id_user = ?
+       ORDER BY k.tanggal_disimpan DESC`,
       [req.user.id_user]
     );
     res.json(Array.isArray(rows) ? rows : []);
@@ -799,14 +821,18 @@ app.get('/api/kontak', verifikasiToken, async (req, res) => {
 });
 
 app.post('/api/kontak', verifikasiToken, async (req, res) => {
+  const conn = await db.getConnection();
   try {
     await ensureKontakAsalColumn();
+    await ensureKartuFisikLongText();
     const nama = String(req.body.nama || req.body.nama_relasi || '').trim();
     const perusahaan = String(req.body.perusahaan || '').trim() || null;
     const jabatan = String(req.body.jabatan || '').trim() || null;
     const email = String(req.body.email || '').trim() || null;
     const telepon = String(req.body.telepon || req.body.nomor_telepon || '').trim() || null;
     const asal = String(req.body.asal || '').trim() || 'PRM History';
+    const fotoKartu = req.body.foto_kartu ? String(req.body.foto_kartu) : null;
+    const catatan = req.body.catatan ? String(req.body.catatan).trim() : null;
 
     if (!nama) {
       return res.status(400).json({ error: 'Nama kontak wajib diisi.' });
@@ -816,17 +842,29 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
       ? `SELECT id_kontak FROM kontak_relasi WHERE id_user = ? AND (LOWER(TRIM(email)) = LOWER(?) OR LOWER(TRIM(nama_relasi)) = LOWER(?)) LIMIT 1`
       : `SELECT id_kontak FROM kontak_relasi WHERE id_user = ? AND LOWER(TRIM(nama_relasi)) = LOWER(?) LIMIT 1`;
     const dupParams = email ? [req.user.id_user, email, nama] : [req.user.id_user, nama];
-    const [existing] = await db.query(dupQuery, dupParams);
+    const [existing] = await conn.query(dupQuery, dupParams);
 
     if (existing.length > 0) {
       return res.status(409).json({ error: `Kontak "${nama}" sudah ada di Relationship Contacts Anda.` });
     }
 
-    const [result] = await db.query(
+    await conn.beginTransaction();
+
+    const [result] = await conn.query(
       `INSERT INTO kontak_relasi (id_user, nama_relasi, perusahaan, jabatan, email, nomor_telepon, asal)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [req.user.id_user, nama, perusahaan, jabatan, email, telepon, asal]
     );
+
+    if (fotoKartu || catatan) {
+      await conn.query(
+        `INSERT INTO kartu_fisik (id_kontak, nama_pemilik, gambar_kartu, catatan)
+         VALUES (?, ?, ?, ?)`,
+        [result.insertId, nama, fotoKartu, catatan]
+      );
+    }
+
+    await conn.commit();
 
     res.status(201).json({
       id: result.insertId,
@@ -836,10 +874,15 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
       email,
       telepon,
       asal,
+      foto_kartu: fotoKartu,
+      catatan_pertemuan: catatan,
     });
   } catch (err) {
+    await conn.rollback().catch(() => {});
     console.error('Error POST /api/kontak:', err);
     res.status(500).json({ error: 'Gagal menyimpan kontak relasi.' });
+  } finally {
+    conn.release();
   }
 });
 
@@ -901,6 +944,88 @@ app.put('/api/ubah-password', verifikasiToken, async (req, res) => {
   } catch (err) {
     console.error('Error PUT /api/ubah-password:', err);
     res.status(500).json({ error: 'Failed to update password.' });
+  }
+});
+
+app.get('/api/admin/kartu', verifikasiToken, hanyaAdmin, async (req, res) => {
+  try {
+    const cari = String(req.query.cari || '').trim();
+    const like = `%${cari}%`;
+    const [rows] = await db.query(
+      `SELECT k.id_kartu AS id, k.id_user, k.slug, k.nama_lengkap AS namaLengkap,
+              k.jabatan, k.instansi, k.email, k.nomor_telepon AS telepon,
+              k.status_kartu AS statusKartu, k.tampil_publik AS tampilPublik,
+              u.role, p.status_akun AS statusAkun
+       FROM kartu_nama_digital k
+       INNER JOIN users u ON k.id_user = u.id_user
+       LEFT JOIN pengguna_terdaftar p ON k.id_user = p.id_user
+       WHERE (? = '' OR k.nama_lengkap LIKE ? OR k.email LIKE ? OR k.instansi LIKE ? OR k.jabatan LIKE ?)
+       ORDER BY k.id_kartu DESC`,
+      [cari, like, like, like, like]
+    );
+    res.json(Array.isArray(rows) ? rows.map((r) => ({ ...r, tampilPublik: Boolean(r.tampilPublik) })) : []);
+  } catch (err) {
+    console.error('Error GET /api/admin/kartu:', err);
+    res.status(500).json({ error: 'Gagal memuat daftar kartu nama digital.' });
+  }
+});
+
+app.patch('/api/admin/kartu/:id', verifikasiToken, hanyaAdmin, async (req, res) => {
+  try {
+    const idKartu = Number(req.params.id);
+    if (!Number.isInteger(idKartu) || idKartu <= 0) {
+      return res.status(400).json({ error: 'ID kartu tidak valid.' });
+    }
+    const tampilPublik = req.body?.tampilPublik ? 1 : 0;
+    const [result] = await db.query(
+      `UPDATE kartu_nama_digital SET tampil_publik = ? WHERE id_kartu = ?`,
+      [tampilPublik, idKartu]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Kartu tidak ditemukan.' });
+    }
+    res.json({ id: idKartu, tampilPublik: Boolean(tampilPublik) });
+  } catch (err) {
+    console.error('Error PATCH /api/admin/kartu/:id:', err);
+    res.status(500).json({ error: 'Gagal memperbarui status visibilitas kartu.' });
+  }
+});
+
+async function catatLog(idUser, aktivitas, keterangan) {
+  try {
+    await db.query(
+      `INSERT INTO log_aktivitas (id_user, aktivitas, keterangan) VALUES (?, ?, ?)`,
+      [idUser || null, String(aktivitas).slice(0, 100), keterangan || null]
+    );
+    await db.query(
+      `DELETE FROM log_aktivitas
+       WHERE id_log NOT IN (
+         SELECT id_log FROM (
+           SELECT id_log FROM log_aktivitas ORDER BY waktu DESC, id_log DESC LIMIT 25
+         ) AS recent_logs
+       )`
+    );
+  } catch (err) {
+    console.error('Gagal mencatat log_aktivitas:', err.message);
+  }
+}
+
+app.get('/api/admin/aktivitas', verifikasiToken, hanyaAdmin, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT l.id_log AS id, l.id_user, l.aktivitas, l.keterangan, l.waktu,
+              COALESCE(p.nama, u.email, 'System / Visitor') AS aktor,
+              COALESCE(u.email, '') AS email
+       FROM log_aktivitas l
+       LEFT JOIN users u ON l.id_user = u.id_user
+       LEFT JOIN pengguna_terdaftar p ON l.id_user = p.id_user
+       ORDER BY l.waktu DESC, l.id_log DESC
+       LIMIT 25`
+    );
+    res.json(Array.isArray(rows) ? rows : []);
+  } catch (err) {
+    console.error('Error GET /api/admin/aktivitas:', err);
+    res.status(500).json({ error: 'Gagal memuat log aktivitas.' });
   }
 });
 
