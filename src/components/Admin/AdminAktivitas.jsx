@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import AdminNavbar from './AdminNavbar';
 import Footer from '../Footer/Footer';
 import Pagination from '../Common/Pagination';
-import { getAdminActivitiesApi, getAdminCardsApi } from '../../services/adminService';
+import { getAdminActivitiesApi, getAdminCardsApi, getAdminStatisticsApi } from '../../services/adminService';
 import { jsPDF } from 'jspdf';
 import { QRCodeSVG } from 'qrcode.react';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
@@ -34,9 +34,10 @@ const AdminAktivitas = () => {
   const [toastMessage, setToastMessage] = useState('');
 
   const loadAllData = async () => {
-    const [logsRes, cardsRes] = await Promise.allSettled([
+    const [logsRes, cardsRes, statsRes] = await Promise.allSettled([
       getAdminActivitiesApi(),
       getAdminCardsApi(),
+      getAdminStatisticsApi(),
     ]);
 
     if (logsRes.status === 'fulfilled' && Array.isArray(logsRes.value)) {
@@ -76,20 +77,35 @@ const AdminAktivitas = () => {
       setLogs([]);
     }
 
+    let nextCardsLength = 0;
     if (cardsRes.status === 'fulfilled' && Array.isArray(cardsRes.value)) {
       const apiCards = cardsRes.value.map((c) => ({
         ...c,
         status: c.statusAkun || (c.tampilPublik ? 'Aktif' : 'Nonaktif'),
       }));
+      nextCardsLength = apiCards.length;
       setUsers(apiCards);
-      setStats({
-        totalUsers: apiCards.length,
-        activeUsers: apiCards.filter((c) => c.status === 'Aktif').length,
-        totalCards: apiCards.length,
-      });
     } else {
       setUsers([]);
     }
+
+    const nextLogsLength = logsRes.status === 'fulfilled' && Array.isArray(logsRes.value)
+      ? logsRes.value.length
+      : 0;
+    const apiStats = statsRes.status === 'fulfilled' && statsRes.value ? statsRes.value : {};
+    setStats({
+      totalAktivitas: nextLogsLength,
+      penggunaAktif: apiStats.penggunaAktif ?? 0,
+      totalPengguna: apiStats.totalPengguna ?? 0,
+      penggunaNonaktif: apiStats.penggunaNonaktif ?? 0,
+      totalCards: nextCardsLength,
+      totalInteraksiPRM: logsRes.status === 'fulfilled' && Array.isArray(logsRes.value)
+        ? logsRes.value.filter((r) => {
+            const a = String(r.aktivitas || '').toLowerCase();
+            return a.includes('janji') || a.includes('kontak') || a.includes('prm');
+          }).length
+        : 0,
+    });
   };
 
   useEffect(() => {
@@ -231,7 +247,28 @@ const AdminAktivitas = () => {
 
         {/* FR-14: Centralized Statistics Overview */}
         <div className="kpi-stats-grid">
-          <div className="kpi-card">
+          <div
+            className="kpi-card"
+            role="button"
+            tabIndex={0}
+            style={{ cursor: 'pointer' }}
+            title="View all activity audit logs"
+            onClick={() => {
+              setActiveTab('logs');
+              setCategoryFilter('ALL');
+              setCurrentPage(1);
+              navigate('/admin/aktivitas?tab=logs', { replace: true });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveTab('logs');
+                setCategoryFilter('ALL');
+                setCurrentPage(1);
+                navigate('/admin/aktivitas?tab=logs', { replace: true });
+              }
+            }}
+          >
             <div className="kpi-icon-wrap blue">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
@@ -239,12 +276,25 @@ const AdminAktivitas = () => {
             </div>
             <div className="kpi-content">
               <span className="kpi-title">Total Activity Logs</span>
-              <div className="kpi-value">{stats.totalAktivitas}</div>
+              <div className="kpi-value">{stats.totalAktivitas ?? logs.length}</div>
               <span className="kpi-sub green">↑ Real-time tracking</span>
             </div>
           </div>
 
-          <div className="kpi-card">
+          <div
+            className="kpi-card"
+            role="button"
+            tabIndex={0}
+            style={{ cursor: 'pointer' }}
+            title="Go to Users management"
+            onClick={() => navigate('/admin/pengguna')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                navigate('/admin/pengguna');
+              }
+            }}
+          >
             <div className="kpi-icon-wrap orange">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -255,12 +305,31 @@ const AdminAktivitas = () => {
             </div>
             <div className="kpi-content">
               <span className="kpi-title">Active Registered Users</span>
-              <div className="kpi-value">{stats.penggunaAktif} / {stats.totalPengguna}</div>
-              <span className="kpi-sub">{stats.penggunaNonaktif} Deactivated</span>
+              <div className="kpi-value">{stats.penggunaAktif ?? 0} / {stats.totalPengguna ?? 0}</div>
+              <span className="kpi-sub">{stats.penggunaNonaktif ?? 0} Deactivated</span>
             </div>
           </div>
 
-          <div className="kpi-card">
+          <div
+            className="kpi-card"
+            role="button"
+            tabIndex={0}
+            style={{ cursor: 'pointer' }}
+            title="View Digital Business Cards Monitoring"
+            onClick={() => {
+              setActiveTab('cards');
+              setCardsPage(1);
+              navigate('/admin/aktivitas?tab=cards', { replace: true });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveTab('cards');
+                setCardsPage(1);
+                navigate('/admin/aktivitas?tab=cards', { replace: true });
+              }
+            }}
+          >
             <div className="kpi-icon-wrap green">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <rect x="2" y="4" width="20" height="16" rx="2"></rect>
@@ -274,7 +343,28 @@ const AdminAktivitas = () => {
             </div>
           </div>
 
-          <div className="kpi-card">
+          <div
+            className="kpi-card"
+            role="button"
+            tabIndex={0}
+            style={{ cursor: 'pointer' }}
+            title="Filter logs to PRM Interactions"
+            onClick={() => {
+              setActiveTab('logs');
+              setCategoryFilter('PRM Interaction');
+              setCurrentPage(1);
+              navigate('/admin/aktivitas?tab=logs', { replace: true });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveTab('logs');
+                setCategoryFilter('PRM Interaction');
+                setCurrentPage(1);
+                navigate('/admin/aktivitas?tab=logs', { replace: true });
+              }
+            }}
+          >
             <div className="kpi-icon-wrap purple">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
@@ -282,7 +372,7 @@ const AdminAktivitas = () => {
             </div>
             <div className="kpi-content">
               <span className="kpi-title">PRM Appointments & Interactions</span>
-              <div className="kpi-value">{stats.totalInteraksiPRM}</div>
+              <div className="kpi-value">{stats.totalInteraksiPRM ?? 0}</div>
               <span className="kpi-sub">Partner relations meetings</span>
             </div>
           </div>
