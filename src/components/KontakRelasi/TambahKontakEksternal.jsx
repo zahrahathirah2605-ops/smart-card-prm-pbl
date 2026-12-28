@@ -194,7 +194,7 @@ const TambahKontakEksternal = () => {
       })
       .catch((err) => {
         const msg = err.message || 'Gagal menyimpan kontak relasi.';
-        showToast(msg, msg.toLowerCase().includes('sudah ada') || msg.toLowerCase().includes('exists') ? 'warning' : 'error');
+        showToast(msg, 'error');
       })
       .finally(() => {
         setIsSubmitting(false);
