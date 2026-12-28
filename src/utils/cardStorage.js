@@ -371,47 +371,96 @@ export const updateAppointmentStatus = (id, status, alasanRespon = '', catatanTa
 };
 // Export QR code image (.png) in high quality
 export const downloadQRCodeImage = (containerSelector = '.card-qr-frame', fileNamePrefix = 'smart-card-qr') => {
-  try {
-    const container = document.querySelector(containerSelector);
-    const svgElement = container ? container.querySelector('svg') : document.querySelector('.card-qr-frame svg');
-    if (!svgElement) {
-      console.warn('QR Code SVG not found for export');
-      return false;
+  return new Promise((resolve) => {
+    try {
+      const container = document.querySelector(containerSelector);
+      const svgElement = container ? container.querySelector('svg') : null;
+      if (!svgElement) {
+        console.warn('QR Code SVG not found for export:', containerSelector);
+        resolve(false);
+        return;
+      }
+
+      const clonedSvg = svgElement.cloneNode(true);
+      if (!clonedSvg.getAttribute('xmlns')) {
+        clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      }
+      const svgData = new XMLSerializer().serializeToString(clonedSvg);
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const DOMURL = window.URL || window.webkitURL || window;
+      const url = DOMURL.createObjectURL(svgBlob);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        DOMURL.revokeObjectURL(url);
+        resolve(false);
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        try {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          const padding = 80;
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, padding, padding, canvas.width - padding * 2, canvas.height - padding * 2);
+
+          const safePrefix = String(fileNamePrefix || 'smart-card')
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9-_]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'smart-card';
+          const fileName = `qr-code-${safePrefix}.png`;
+
+          const triggerDownload = (href, revokeAfter = false) => {
+            const downloadLink = document.createElement('a');
+            downloadLink.href = href;
+            downloadLink.download = fileName;
+            downloadLink.style.display = 'none';
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            document.body.removeChild(downloadLink);
+            if (revokeAfter) {
+              setTimeout(() => DOMURL.revokeObjectURL(href), 1000);
+            }
+          };
+
+          if (canvas.toBlob) {
+            canvas.toBlob((blob) => {
+              if (blob) {
+                triggerDownload(DOMURL.createObjectURL(blob), true);
+              } else {
+                triggerDownload(canvas.toDataURL('image/png'));
+              }
+              DOMURL.revokeObjectURL(url);
+              resolve(true);
+            }, 'image/png');
+          } else {
+            triggerDownload(canvas.toDataURL('image/png'));
+            DOMURL.revokeObjectURL(url);
+            resolve(true);
+          }
+        } catch (drawErr) {
+          console.error('Failed to render QR code canvas:', drawErr);
+          DOMURL.revokeObjectURL(url);
+          resolve(false);
+        }
+      };
+
+      img.onerror = () => {
+        console.error('Failed to load serialized QR Code SVG');
+        DOMURL.revokeObjectURL(url);
+        resolve(false);
+      };
+
+      img.src = url;
+    } catch (err) {
+      console.error('Failed to export QR code image:', err);
+      resolve(false);
     }
-
-    const svgData = new XMLSerializer().serializeToString(svgElement);
-    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-    const DOMURL = window.URL || window.webkitURL || window;
-    const url = DOMURL.createObjectURL(svgBlob);
-
-    const canvas = document.createElement('canvas');
-    canvas.width = 600;
-    canvas.height = 600;
-    const ctx = canvas.getContext('2d');
-
-    const img = new Image();
-    img.onload = () => {
-      // White clean background
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      // Draw QR code with quiet zone padding
-      const padding = 40;
-      ctx.drawImage(img, padding, padding, canvas.width - padding * 2, canvas.height - padding * 2);
-      
-      const pngUrl = canvas.toDataURL('image/png');
-      const downloadLink = document.createElement('a');
-      downloadLink.href = pngUrl;
-      downloadLink.download = `${fileNamePrefix}-qrcode.png`;
-      document.body.appendChild(downloadLink);
-      downloadLink.click();
-      document.body.removeChild(downloadLink);
-      DOMURL.revokeObjectURL(url);
-    };
-
-    img.src = url;
-    return true;
-  } catch (err) {
-    console.error('Failed to export QR code image:', err);
-    return false;
-  }
+  });
 };
