@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from '../Navbar/Navbar';
 import Footer from '../Footer/Footer';
 import DigitalCardBadge from './DigitalCardBadge';
-import { exportCardToImage } from '../../utils/cardStorage';
+import { exportCardToImage, downloadQRCodeImage } from '../../utils/cardStorage';
 import { ambilKartuSayaApi, simpanKartuSayaApi } from '../../services/kartuService';
+import { useNotification } from '../../context/NotificationContext';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
+import QrCode2Icon from '@mui/icons-material/QrCode2';
 import SaveIcon from '@mui/icons-material/Save';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
@@ -13,11 +15,13 @@ import './KartuNama.css';
 
 const KartuNama = () => {
   const navigate = useNavigate();
+  const { showToast } = useNotification();
   const fileInputRef = useRef(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingQR, setIsExportingQR] = useState(false);
   const [formData, setFormData] = useState({
     namaLengkap: '',
     instansi: '',
@@ -129,6 +133,23 @@ const KartuNama = () => {
     }
   };
 
+  const handleDownloadQR = async () => {
+    setIsExportingQR(true);
+    try {
+      const ok = await downloadQRCodeImage('#edit-card-preview-target .card-qr-frame', computedCardId || 'smart-card');
+      if (ok) {
+        showToast('QR Code PNG downloaded successfully!', 'success');
+      } else {
+        showToast('QR Code is not ready yet. Please wait and try again.', 'error');
+      }
+    } catch (e) {
+      console.error(e);
+      showToast('Failed to download QR Code.', 'error');
+    } finally {
+      setIsExportingQR(false);
+    }
+  };
+
   return (
     <div className="kartu-nama-page">
       {/* Unified Consistent Navbar */}
@@ -138,46 +159,80 @@ const KartuNama = () => {
       <main className="kn-main">
         {/* Real-time Digital Card Preview on Top */}
         <div className="kn-top-preview-section">
+          <div className="preview-back-row">
+            <button
+              type="button"
+              className="btn-back-home-top"
+              onClick={() => navigate('/home')}
+            >
+              ← Back to Home
+            </button>
+          </div>
+
           <div className="preview-header-meta">
             <div>
               <h2 className="kn-section-title">Live Digital Card Preview</h2>
               <p className="kn-section-subtitle">Real-time appearance as partners will see when scanning your QR code</p>
             </div>
-            <div className="preview-top-actions">
-              <button
-                type="button"
-                className="btn-back-home-top"
-                onClick={() => navigate('/home')}
-              >
-                ← Back to Home
-              </button>
-              <button
-                className="btn-download-pdf-top"
-                onClick={handleDownloadImage}
-                disabled={isExporting}
-                title="Download this business card as high resolution PNG image"
-              >
-                {isExporting ? (
-                  <>
-                    <HourglassEmptyIcon sx={{ fontSize: 18 }} />
-                    <span>Exporting...</span>
-                  </>
-                ) : (
-                  <>
-                    <ImageOutlinedIcon sx={{ fontSize: 18 }} />
-                    <span>Download Card Image</span>
-                  </>
-                )}
-              </button>
-            </div>
           </div>
 
-          <div className="live-card-wrapper">
-            <DigitalCardBadge
-              card={currentPreviewCard}
-              qrUrl={cardUrl}
-              elementId="edit-card-preview-target"
-            />
+          <div className="preview-split-layout">
+            <div className="live-card-wrapper">
+              <DigitalCardBadge
+                card={currentPreviewCard}
+                qrUrl={cardUrl}
+                elementId="edit-card-preview-target"
+              />
+            </div>
+
+            <aside className="card-actions-panel" aria-label="Card Actions and QR Code">
+              <div className="card-actions-panel-header">
+                <h3 className="card-actions-panel-title">Card Actions &amp; QR Code</h3>
+                <p className="card-actions-panel-desc">
+                  Unduh QR Code murni untuk dibagikan atau simpan seluruh kartu nama sebagai gambar PNG.
+                </p>
+              </div>
+              <div className="card-actions-stack">
+                <button
+                  type="button"
+                  className="btn-download-qr-top btn-action-full"
+                  onClick={handleDownloadQR}
+                  disabled={isExportingQR}
+                  title="Download QR Code only as high resolution PNG image"
+                >
+                  {isExportingQR ? (
+                    <>
+                      <HourglassEmptyIcon sx={{ fontSize: 18 }} />
+                      <span>Downloading...</span>
+                    </>
+                  ) : (
+                    <>
+                      <QrCode2Icon sx={{ fontSize: 18 }} />
+                      <span>Unduh QR Code</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="btn-download-pdf-top btn-action-full"
+                  onClick={handleDownloadImage}
+                  disabled={isExporting}
+                  title="Download this business card as high resolution PNG image"
+                >
+                  {isExporting ? (
+                    <>
+                      <HourglassEmptyIcon sx={{ fontSize: 18 }} />
+                      <span>Exporting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ImageOutlinedIcon sx={{ fontSize: 18 }} />
+                      <span>Download Card Image</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </aside>
           </div>
         </div>
 
