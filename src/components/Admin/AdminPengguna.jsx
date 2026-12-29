@@ -9,6 +9,7 @@ import {
   updateAdminUserApi,
   deleteAdminUserApi
 } from '../../services/adminService';
+import { useNotification } from '../../context/NotificationContext';
 
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
@@ -17,6 +18,7 @@ import './AdminPengguna.css';
 
 const AdminPengguna = () => {
   const navigate = useNavigate();
+  const { confirm } = useNotification();
   const [users, setUsers] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL'); // 'ALL' | 'Active' | 'Inactive'
@@ -188,14 +190,20 @@ const AdminPengguna = () => {
 
   // Handle Delete User
   const handleDeleteUser = async (user) => {
-    if (window.confirm(`Are you sure you want to delete the account for ${user.namaLengkap}?`)) {
-      try {
-        await deleteAdminUserApi(user.id);
-        await loadUsers();
-        showToast(`Account ${user.namaLengkap} has been removed from the system.`, 'warning');
-      } catch (err) {
-        handleApiError(err, 'Gagal menghapus akun pengguna.');
-      }
+    const ok = await confirm({
+      title: 'Delete User Account',
+      message: `Are you sure you want to permanently delete the account for "${user.namaLengkap}" (${user.email})? This action cannot be undone.`,
+      confirmText: 'Delete Account',
+      cancelText: 'Cancel',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await deleteAdminUserApi(user.id);
+      await loadUsers();
+      showToast(`Account ${user.namaLengkap} has been removed from the system.`, 'warning');
+    } catch (err) {
+      handleApiError(err, 'Gagal menghapus akun pengguna.');
     }
   };
 
