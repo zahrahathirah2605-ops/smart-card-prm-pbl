@@ -264,7 +264,7 @@ const Profile = () => {
                     value={formData.telepon}
                     onChange={handleChange}
                     disabled={!isEditing}
-                    placeholder="e.g. +62 812-3478-010"
+                    placeholder="e.g. 0812-3456-7890"
                   />
                 </div>
               </div>
