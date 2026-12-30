@@ -222,14 +222,12 @@ const Profile = () => {
 
               <div className="profile-row-inputs">
                 <div className="profile-input-group">
-                  <label>NIM / NIK / NIP (Password Access)</label>
+                  <label>NIM / NIK</label>
                   <input
                     type="text"
                     name="nimNik"
                     value={formData.nimNik}
-                    onChange={handleChange}
-                    disabled={!isEditing}
-                    placeholder="e.g. 3312401050"
+                    disabled
                   />
                 </div>
 
