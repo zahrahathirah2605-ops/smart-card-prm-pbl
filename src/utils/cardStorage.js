@@ -354,7 +354,6 @@ export const updateAppointmentStatus = (id, status, alasanRespon = '', catatanTa
           statusClass,
           alasanRespon,
           catatanTambahan,
-          emailNotifikasi: notifEmail,
           updatedAt: new Date().toISOString()
         };
         return updatedItem;
