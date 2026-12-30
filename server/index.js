@@ -58,7 +58,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
       { expiresIn: process.env.JWT_EXPIRES_IN || '1d' }
     );
 
-    await catatLog(user.id_user, 'login', `Login berhasil (${user.email})`);
+    await catatLog(user.id_user, 'login', `Successful login (${user.email})`);
 
     res.json({
       token,
@@ -73,7 +73,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
     });
   } catch (err) {
     console.error('Error POST /api/login:', err);
-    res.status(500).json({ error: 'Terjadi kesalahan pada server saat login.' });
+    res.status(500).json({ error: 'A server error occurred during login.' });
   }
 });
 
@@ -84,7 +84,7 @@ app.get('/api/tes-db', async (req, res) => {
     res.json({ status: 'terhubung', rows });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: 'Gagal terhubung ke database' });
+    res.status(500).json({ error: 'Failed to connect to the database.' });
   }
 });
 
@@ -126,7 +126,7 @@ app.get('/api/publik/kartu', async (req, res) => {
     res.json(rows);
   } catch (err) {
     console.error('Error GET /api/publik/kartu:', err);
-    res.status(500).json({ error: 'Gagal memuat daftar kartu' });
+    res.status(500).json({ error: 'Failed to load card list.' });
   }
 });
 
@@ -145,12 +145,12 @@ app.get('/api/publik/kartu/:slug', async (req, res) => {
       [slug]
     );
     if (!rows || rows.length === 0) {
-      return res.status(404).json({ error: 'Kartu tidak ditemukan' });
+      return res.status(404).json({ error: 'Card not found.' });
     }
     res.json(rows[0]);
   } catch (err) {
     console.error('Error GET /api/publik/kartu/:slug:', err);
-    res.status(500).json({ error: 'Gagal memuat detail kartu' });
+    res.status(500).json({ error: 'Failed to load card details.' });
   }
 });
 
@@ -158,21 +158,24 @@ app.get('/api/publik/kartu/:slug', async (req, res) => {
 app.get('/api/kartu-saya', verifikasiToken, async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT id_kartu, id_user, slug, nama_lengkap, jabatan, instansi, email, nomor_telepon, foto,
-              instagram, twitter_x, facebook, linkedin, portofolio, bio, tampil_publik
-       FROM kartu_nama_digital
-       WHERE id_user = ?
+      `SELECT k.id_kartu, k.id_user, k.slug, k.nama_lengkap, k.jabatan, k.instansi, k.email, k.nomor_telepon, k.foto,
+              k.instagram, k.twitter_x, k.facebook, k.linkedin, k.portofolio, k.bio, k.tampil_publik,
+              p.nim_nik
+       FROM kartu_nama_digital k
+       LEFT JOIN pengguna_terdaftar p ON k.id_user = p.id_user
+       WHERE k.id_user = ?
        LIMIT 1`,
       [req.user.id_user]
     );
     if (!rows || rows.length === 0) {
-      return res.status(404).json({ error: 'Kartu belum tersedia' });
+      return res.status(404).json({ error: 'Card is not available yet.' });
     }
     const r = rows[0];
     res.json({
       id: r.slug || String(r.id_kartu),
       slug: r.slug || String(r.id_kartu),
       namaLengkap: r.nama_lengkap || '',
+      nimNik: r.nim_nik || '',
       jabatan: r.jabatan || '',
       instansi: r.instansi || '',
       email: r.email || '',
@@ -188,7 +191,7 @@ app.get('/api/kartu-saya', verifikasiToken, async (req, res) => {
     });
   } catch (err) {
     console.error('Error GET /api/kartu-saya:', err);
-    res.status(500).json({ error: 'Gagal memuat kartu saya' });
+    res.status(500).json({ error: 'Failed to load your business card.' });
   }
 });
 
@@ -202,7 +205,7 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
     } = req.body || {};
     const cleanNama = String(namaLengkap || '').trim();
     if (!cleanNama) {
-      return res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
+      return res.status(400).json({ error: 'Full name is required.' });
     }
     const newSlug = slugify(cleanNama) || `kartu-${req.user.id_user}`;
     const tampil = tampilPublik === false ? 0 : 1;
@@ -232,7 +235,7 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
       ]
     );
 
-    await catatLog(req.user.id_user, 'edit_kartu', `Memperbarui kartu nama digital (${cleanNama})`);
+    await catatLog(req.user.id_user, 'edit_kartu', `Updated digital business card (${cleanNama})`);
 
     res.json({
       id: newSlug,
@@ -253,7 +256,7 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
     });
   } catch (err) {
     console.error('Error PUT /api/kartu-saya:', err);
-    res.status(500).json({ error: 'Gagal menyimpan kartu saya' });
+    res.status(500).json({ error: 'Failed to save your business card.' });
   }
 });
 
@@ -314,7 +317,7 @@ app.get('/api/admin/statistik', verifikasiToken, hanyaAdmin, async (req, res) =>
     });
   } catch (err) {
     console.error('Error GET /api/admin/statistik:', err);
-    res.status(500).json({ error: 'Gagal memuat statistik admin.' });
+    res.status(500).json({ error: 'Failed to load admin statistics.' });
   }
 });
 
@@ -337,7 +340,7 @@ app.get('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) => 
     res.json(rows.map(mapAdminUserRow));
   } catch (err) {
     console.error('Error GET /api/admin/pengguna:', err);
-    res.status(500).json({ error: 'Gagal memuat daftar pengguna' });
+    res.status(500).json({ error: 'Failed to load user list.' });
   }
 });
 
@@ -351,13 +354,13 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
     const rawPassword = String(password || '').trim();
 
     if (!cleanEmail || !cleanNama || !rawPassword) {
-      return res.status(400).json({ error: 'Nama lengkap, email, dan kata sandi wajib diisi.' });
+      return res.status(400).json({ error: 'Full name, email, and password are required.' });
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      return res.status(400).json({ error: 'Format email tidak valid.' });
+      return res.status(400).json({ error: 'Invalid email format.' });
     }
     if (rawPassword.length < 6) {
-      return res.status(400).json({ error: 'Kata sandi minimal 6 karakter.' });
+      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
     }
 
     const [existing] = await conn.query(
@@ -365,7 +368,7 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
       [cleanEmail]
     );
     if (existing.length > 0) {
-      return res.status(409).json({ error: `Email "${cleanEmail}" sudah terdaftar.` });
+      return res.status(409).json({ error: `Email "${cleanEmail}" is already registered.` });
     }
 
     const cleanNimNik = nimNik ? String(nimNik).trim() : null;
@@ -375,7 +378,7 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
         [cleanNimNik]
       );
       if (nimCheck.length > 0) {
-        return res.status(409).json({ error: `NIM/NIK "${cleanNimNik}" sudah terdaftar.` });
+        return res.status(409).json({ error: `NIM/NIK "${cleanNimNik}" is already registered.` });
       }
     }
 
@@ -414,7 +417,7 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
 
     await conn.commit();
 
-    await catatLog(req.user.id_user, 'buat_akun', `Admin membuat akun baru (${cleanEmail})`);
+    await catatLog(req.user.id_user, 'buat_akun', `Admin created a new account (${cleanEmail})`);
 
     res.status(201).json(
       mapAdminUserRow({
@@ -434,7 +437,7 @@ app.post('/api/admin/pengguna', verifikasiToken, hanyaAdmin, async (req, res) =>
   } catch (err) {
     await conn.rollback().catch(() => {});
     console.error('Error POST /api/admin/pengguna:', err);
-    res.status(500).json({ error: 'Gagal menambahkan pengguna baru.' });
+    res.status(500).json({ error: 'Failed to add new user.' });
   } finally {
     conn.release();
   }
@@ -451,7 +454,7 @@ app.put('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, res)
       [targetId]
     );
     if (targetRows.length === 0) {
-      return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+      return res.status(404).json({ error: 'User not found.' });
     }
 
     const dbRole = role === 'Admin' || role === 'admin' ? 'admin' : 'pengguna';
@@ -460,13 +463,13 @@ app.put('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, res)
     // Cegah admin menonaktifkan atau menurunkan peran dirinya sendiri / admin terakhir
     if (targetRows[0].role === 'admin' && (dbStatus === 'Nonaktif' || dbRole !== 'admin')) {
       if (req.user.id_user === targetId) {
-        return res.status(400).json({ error: 'Admin tidak dapat menonaktifkan atau mengubah peran dirinya sendiri.' });
+        return res.status(400).json({ error: 'Admin cannot deactivate or change their own role.' });
       }
       const [adminCount] = await db.query(
         `SELECT COUNT(*) AS total FROM users WHERE role = 'admin'`
       );
       if (adminCount[0].total <= 1) {
-        return res.status(400).json({ error: 'Tidak dapat menonaktifkan atau menurunkan admin terakhir.' });
+        return res.status(400).json({ error: 'Cannot deactivate or demote the last admin.' });
       }
     }
 
@@ -511,12 +514,12 @@ app.put('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, res)
       ]
     );
 
-    await catatLog(req.user.id_user, 'ubah_akun', `Admin memperbarui akun #${targetId} (${cleanEmail || namaLengkap || '-'}) - Status: ${dbStatus}`);
+    await catatLog(req.user.id_user, 'ubah_akun', `Admin updated account #${targetId} (${cleanEmail || namaLengkap || '-'}) - Status: ${dbStatus}`);
 
     res.json({ id_user: targetId, email: cleanEmail, role: dbRole, nama: namaLengkap, status_akun: dbStatus });
   } catch (err) {
     console.error('Error PUT /api/admin/pengguna/:id:', err);
-    res.status(500).json({ error: 'Gagal memperbarui data pengguna.' });
+    res.status(500).json({ error: 'Failed to update user data.' });
   }
 });
 
@@ -525,7 +528,7 @@ app.delete('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, r
   try {
     const targetId = Number(req.params.id);
     if (req.user.id_user === targetId) {
-      return res.status(400).json({ error: 'Admin tidak boleh menghapus dirinya sendiri.' });
+      return res.status(400).json({ error: 'Admin cannot delete their own account.' });
     }
 
     const [targetRows] = await db.query(
@@ -533,7 +536,7 @@ app.delete('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, r
       [targetId]
     );
     if (targetRows.length === 0) {
-      return res.status(404).json({ error: 'Pengguna tidak ditemukan.' });
+      return res.status(404).json({ error: 'User not found.' });
     }
 
     if (targetRows[0].role === 'admin') {
@@ -541,16 +544,16 @@ app.delete('/api/admin/pengguna/:id', verifikasiToken, hanyaAdmin, async (req, r
         `SELECT COUNT(*) AS total FROM users WHERE role = 'admin'`
       );
       if (adminCount[0].total <= 1) {
-        return res.status(400).json({ error: 'Tidak dapat menghapus admin terakhir.' });
+        return res.status(400).json({ error: 'Cannot delete the last admin.' });
       }
     }
 
     await db.query(`DELETE FROM users WHERE id_user = ?`, [targetId]);
-    await catatLog(req.user.id_user, 'hapus_akun', `Admin menghapus akun pengguna #${targetId}`);
-    res.json({ message: 'Akun pengguna berhasil dihapus.' });
+    await catatLog(req.user.id_user, 'hapus_akun', `Admin deleted user account #${targetId}`);
+    res.json({ message: 'User account deleted successfully.' });
   } catch (err) {
     console.error('Error DELETE /api/admin/pengguna/:id:', err);
-    res.status(500).json({ error: 'Gagal menghapus pengguna.' });
+    res.status(500).json({ error: 'Failed to delete user.' });
   }
 });
 
@@ -563,6 +566,26 @@ const kirimNotifikasiJanjiTemu = async (penerimaUserId, dataJanji) => {
   console.log(
     `[NOTIFIKASI PRM] Janji temu baru (#${dataJanji.id_janji}) untuk user #${penerimaUserId} pada ${dataJanji.tanggal_pertemuan} ${dataJanji.waktu_pertemuan}`
   );
+};
+
+const formatDateLocalYMD = (val) => {
+  if (!val) return '';
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    const d = String(val.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const match = String(val).trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : String(val).slice(0, 10);
+};
+
+const parseJakartaDateTime = (dateStr, timeStr = '23:59') => {
+  const cleanDate = formatDateLocalYMD(dateStr);
+  if (!cleanDate) return null;
+  const cleanTime = String(timeStr || '23:59').trim().slice(0, 5);
+  const dt = new Date(`${cleanDate}T${cleanTime}:00+07:00`);
+  return Number.isNaN(dt.getTime()) ? null : dt;
 };
 
 app.post('/api/janji-temu', async (req, res) => {
@@ -589,23 +612,23 @@ app.post('/api/janji-temu', async (req, res) => {
 
     if (!cleanNama || !cleanEmail || !cleanTelepon || !cleanTanggal || !cleanJam || !cleanAlasan || !cleanTarget) {
       return res.status(400).json({
-        error: 'Semua kolom wajib (nama lengkap, email, nomor telepon, tanggal, jam, alasan, dan tujuan) harus diisi.',
+        error: 'All required fields (full name, email, phone number, date, time, reason, and target) must be filled in.',
       });
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      return res.status(400).json({ error: 'Format email tidak valid.' });
+      return res.status(400).json({ error: 'Invalid email format.' });
     }
 
     if (cleanTelepon.replace(/\D/g, '').length < 8) {
-      return res.status(400).json({ error: 'Nomor telepon / WhatsApp minimal 8 digit.' });
+      return res.status(400).json({ error: 'Phone / WhatsApp number must be at least 8 digits.' });
     }
 
     const timeNormalized = cleanJam.length === 5 ? `${cleanJam}:00` : cleanJam;
-    const requestedDateTime = new Date(`${cleanTanggal}T${timeNormalized}`);
-    if (Number.isNaN(requestedDateTime.getTime()) || requestedDateTime < new Date()) {
+    const requestedDateTime = parseJakartaDateTime(cleanTanggal, timeNormalized);
+    if (!requestedDateTime || requestedDateTime.getTime() <= Date.now()) {
       return res.status(400).json({
-        error: 'Tanggal dan waktu pertemuan tidak boleh di masa lalu.',
+        error: 'Appointment cannot be scheduled for a past date or time. Please select a future date and time.',
       });
     }
 
@@ -623,7 +646,7 @@ app.post('/api/janji-temu', async (req, res) => {
     );
 
     if (!targetRows || targetRows.length === 0) {
-      return res.status(404).json({ error: 'Target penerima janji temu tidak ditemukan.' });
+      return res.status(404).json({ error: 'Appointment recipient not found.' });
     }
 
     const targetUser = targetRows[0];
@@ -664,19 +687,17 @@ app.post('/api/janji-temu', async (req, res) => {
       waktu_pertemuan: timeNormalized,
     });
 
-    await catatLog(null, 'ajukan_janji', `Pengunjung (${cleanNama}) mengajukan janji temu kepada ${targetUser.nama_lengkap}`);
+    await catatLog(null, 'ajukan_janji', `Visitor (${cleanNama}) requested an appointment with ${targetUser.nama_lengkap}`);
 
     res.status(201).json(created);
   } catch (err) {
     console.error('Error POST /api/janji-temu:', err);
-    res.status(500).json({ error: 'Terjadi kesalahan pada server saat menyimpan janji temu.' });
+    res.status(500).json({ error: 'A server error occurred while saving the appointment.' });
   }
 });
 
 const mapJanjiRow = (row) => {
-  const dateStr = row.tanggal_pertemuan instanceof Date
-    ? row.tanggal_pertemuan.toISOString().slice(0, 10)
-    : String(row.tanggal_pertemuan || '').slice(0, 10);
+  const dateStr = formatDateLocalYMD(row.tanggal_pertemuan);
   const timeStr = String(row.waktu_pertemuan || '').slice(0, 5);
   const uiStatus =
     row.status === 'Disetujui'
@@ -722,7 +743,7 @@ app.get('/api/janji-temu', verifikasiToken, async (req, res) => {
     res.json(rows.map(mapJanjiRow));
   } catch (err) {
     console.error('Error GET /api/janji-temu:', err);
-    res.status(500).json({ error: 'Gagal memuat daftar janji temu.' });
+    res.status(500).json({ error: 'Failed to load appointment list.' });
   }
 });
 
@@ -740,7 +761,7 @@ app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
           : null;
 
     if (!dbStatus) {
-      return res.status(400).json({ error: 'Status keputusan harus Disetujui atau Ditolak.' });
+      return res.status(400).json({ error: 'Decision status must be Accepted or Declined.' });
     }
 
     const [rows] = await db.query(
@@ -748,21 +769,19 @@ app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
       [idJanji]
     );
     if (!rows || rows.length === 0) {
-      return res.status(404).json({ error: 'Janji temu tidak ditemukan.' });
+      return res.status(404).json({ error: 'Appointment not found.' });
     }
     if (rows[0].id_user !== req.user.id_user) {
-      return res.status(403).json({ error: 'Anda tidak memiliki izin untuk memproses janji temu ini.' });
+      return res.status(403).json({ error: 'You do not have permission to process this appointment.' });
     }
     if (rows[0].status !== 'Menunggu Konfirmasi') {
-      return res.status(409).json({ error: `Janji temu ini sudah diproses sebelumnya (${rows[0].status}).` });
+      return res.status(409).json({ error: `This appointment has already been processed (${rows[0].status}).` });
     }
 
-    const tglStr = rows[0].tanggal_pertemuan instanceof Date
-      ? rows[0].tanggal_pertemuan.toISOString().slice(0, 10)
-      : String(rows[0].tanggal_pertemuan || '').slice(0, 10);
+    const tglStr = formatDateLocalYMD(rows[0].tanggal_pertemuan);
     const jamStr = String(rows[0].waktu_pertemuan || '23:59').slice(0, 5);
-    const apptDateTime = new Date(`${tglStr}T${jamStr}:00`);
-    if (tglStr && !Number.isNaN(apptDateTime.getTime()) && apptDateTime.getTime() < Date.now()) {
+    const apptDateTime = parseJakartaDateTime(tglStr, jamStr);
+    if (apptDateTime && apptDateTime.getTime() <= Date.now()) {
       return res.status(400).json({ error: 'This appointment date has already passed and can no longer be processed.' });
     }
 
@@ -774,12 +793,12 @@ app.patch('/api/janji-temu/:id', verifikasiToken, async (req, res) => {
       [dbStatus, cleanAlasan, idJanji, req.user.id_user]
     );
 
-    await catatLog(req.user.id_user, 'proses_janji', `Memproses janji temu #${idJanji} menjadi ${dbStatus}`);
+    await catatLog(req.user.id_user, 'proses_janji', `Processed appointment #${idJanji} as ${dbStatus === 'Disetujui' ? 'Accepted' : 'Declined'}`);
 
     res.json({ id: String(idJanji), status: dbStatus === 'Disetujui' ? 'Accepted' : 'Declined', alasanRespon: cleanAlasan || '' });
   } catch (err) {
     console.error('Error PATCH /api/janji-temu/:id:', err);
-    res.status(500).json({ error: 'Gagal memperbarui status janji temu.' });
+    res.status(500).json({ error: 'Failed to update appointment status.' });
   }
 });
 
@@ -837,7 +856,7 @@ app.get('/api/kontak', verifikasiToken, async (req, res) => {
     res.json(Array.isArray(rows) ? rows : []);
   } catch (err) {
     console.error('Error GET /api/kontak:', err);
-    res.status(500).json({ error: 'Gagal memuat daftar kontak relasi.' });
+    res.status(500).json({ error: 'Failed to load relationship contacts.' });
   }
 });
 
@@ -856,7 +875,7 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
     const catatan = req.body.catatan ? String(req.body.catatan).trim() : null;
 
     if (!nama) {
-      return res.status(400).json({ error: 'Nama kontak wajib diisi.' });
+      return res.status(400).json({ error: 'Contact name is required.' });
     }
 
     const dupQuery = email
@@ -866,7 +885,7 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
     const [existing] = await conn.query(dupQuery, dupParams);
 
     if (existing.length > 0) {
-      return res.status(409).json({ error: `Kontak "${nama}" sudah ada di Relationship Contacts Anda.` });
+      return res.status(409).json({ error: `Contact "${nama}" already exists in your Relationship Contacts.` });
     }
 
     await conn.beginTransaction();
@@ -887,7 +906,7 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
 
     await conn.commit();
 
-    await catatLog(req.user.id_user, 'simpan_kontak', `Menyimpan kontak relasi (${nama}) - ${asal}`);
+    await catatLog(req.user.id_user, 'simpan_kontak', `Saved relationship contact (${nama}) - ${asal}`);
 
     res.status(201).json({
       id: result.insertId,
@@ -903,7 +922,7 @@ app.post('/api/kontak', verifikasiToken, async (req, res) => {
   } catch (err) {
     await conn.rollback().catch(() => {});
     console.error('Error POST /api/kontak:', err);
-    res.status(500).json({ error: 'Gagal menyimpan kontak relasi.' });
+    res.status(500).json({ error: 'Failed to save relationship contact.' });
   } finally {
     conn.release();
   }
@@ -913,7 +932,7 @@ app.delete('/api/kontak/:id', verifikasiToken, async (req, res) => {
   try {
     const idKontak = Number(req.params.id);
     if (!Number.isInteger(idKontak) || idKontak <= 0) {
-      return res.status(400).json({ error: 'ID kontak tidak valid.' });
+      return res.status(400).json({ error: 'Invalid contact ID.' });
     }
 
     const [result] = await db.query(
@@ -922,15 +941,14 @@ app.delete('/api/kontak/:id', verifikasiToken, async (req, res) => {
     );
 
     if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Kontak tidak ditemukan atau bukan milik Anda.' });
+      return res.status(404).json({ error: 'Contact not found or does not belong to you.' });
     }
 
-    await catatLog(req.user.id_user, 'hapus_kontak', `Menghapus kontak relasi #${idKontak}`);
-
-    res.json({ message: 'Kontak berhasil dihapus.', id: idKontak });
+    await catatLog(req.user.id_user, 'hapus_kontak', `Deleted relationship contact #${idKontak}`);
+    res.json({ message: 'Contact deleted successfully.', id: idKontak });
   } catch (err) {
     console.error('Error DELETE /api/kontak/:id:', err);
-    res.status(500).json({ error: 'Gagal menghapus kontak relasi.' });
+    res.status(500).json({ error: 'Failed to delete relationship contact.' });
   }
 });
 
@@ -965,7 +983,7 @@ app.put('/api/ubah-password', verifikasiToken, async (req, res) => {
       [hashedNewPassword, req.user.id_user]
     );
 
-    await catatLog(req.user.id_user, 'ubah_password', `Mengubah kata sandi akun`);
+    await catatLog(req.user.id_user, 'ubah_password', `Updated account password`);
 
     res.json({ message: 'Password updated successfully.' });
   } catch (err) {
@@ -994,7 +1012,7 @@ app.get('/api/admin/kartu', verifikasiToken, hanyaAdmin, async (req, res) => {
     res.json(Array.isArray(rows) ? rows.map((r) => ({ ...r, tampilPublik: Boolean(r.tampilPublik) })) : []);
   } catch (err) {
     console.error('Error GET /api/admin/kartu:', err);
-    res.status(500).json({ error: 'Gagal memuat daftar kartu nama digital.' });
+    res.status(500).json({ error: 'Failed to load digital business cards.' });
   }
 });
 
@@ -1002,7 +1020,7 @@ app.patch('/api/admin/kartu/:id', verifikasiToken, hanyaAdmin, async (req, res) 
   try {
     const idKartu = Number(req.params.id);
     if (!Number.isInteger(idKartu) || idKartu <= 0) {
-      return res.status(400).json({ error: 'ID kartu tidak valid.' });
+      return res.status(400).json({ error: 'Invalid card ID.' });
     }
     const tampilPublik = req.body?.tampilPublik ? 1 : 0;
     const [result] = await db.query(
@@ -1010,14 +1028,14 @@ app.patch('/api/admin/kartu/:id', verifikasiToken, hanyaAdmin, async (req, res) 
       [tampilPublik, idKartu]
     );
     if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Kartu tidak ditemukan.' });
+      return res.status(404).json({ error: 'Card not found.' });
     }
-    await catatLog(req.user.id_user, 'ubah_visibilitas_kartu', `Admin mengubah visibilitas kartu #${idKartu} menjadi ${tampilPublik ? 'Visible' : 'Hidden'}`);
+    await catatLog(req.user.id_user, 'ubah_visibilitas_kartu', `Admin changed card #${idKartu} visibility to ${tampilPublik ? 'Visible' : 'Hidden'}`);
 
     res.json({ id: idKartu, tampilPublik: Boolean(tampilPublik) });
   } catch (err) {
     console.error('Error PATCH /api/admin/kartu/:id:', err);
-    res.status(500).json({ error: 'Gagal memperbarui status visibilitas kartu.' });
+    res.status(500).json({ error: 'Failed to update card visibility status.' });
   }
 });
 
@@ -1055,7 +1073,7 @@ app.get('/api/admin/aktivitas', verifikasiToken, hanyaAdmin, async (req, res) =>
     res.json(Array.isArray(rows) ? rows : []);
   } catch (err) {
     console.error('Error GET /api/admin/aktivitas:', err);
-    res.status(500).json({ error: 'Gagal memuat log aktivitas.' });
+    res.status(500).json({ error: 'Failed to load activity logs.' });
   }
 });
 

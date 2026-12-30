@@ -189,7 +189,7 @@ const KartuNama = () => {
               <div className="card-actions-panel-header">
                 <h3 className="card-actions-panel-title">Card Actions &amp; QR Code</h3>
                 <p className="card-actions-panel-desc">
-                  Unduh QR Code murni untuk dibagikan atau simpan seluruh kartu nama sebagai gambar PNG.
+                  Download the standalone QR Code to share, or save the full business card as a PNG image.
                 </p>
               </div>
               <div className="card-actions-stack">
@@ -208,7 +208,7 @@ const KartuNama = () => {
                   ) : (
                     <>
                       <QrCode2Icon sx={{ fontSize: 18 }} />
-                      <span>Unduh QR Code</span>
+                      <span>Download QR Code</span>
                     </>
                   )}
                 </button>
@@ -349,7 +349,7 @@ const KartuNama = () => {
                     type="text"
                     name="telepon"
                     className="kn-input"
-                    placeholder="e.g. +62 812-3478-010"
+                    placeholder="e.g. 0812-3456-7890"
                     value={formData.telepon}
                     onChange={handleChange}
                     required

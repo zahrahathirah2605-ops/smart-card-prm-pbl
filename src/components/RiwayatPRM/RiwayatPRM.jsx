@@ -542,11 +542,6 @@ const RiwayatPRM = () => {
                         <span className={`prm-status-badge ${item.statusClass || 'status-selesai'}`}>
                           {item.status}
                         </span>
-                        {item.emailNotifikasi && (
-                          <div className="prm-email-notif-label">
-                            Email Notified
-                          </div>
-                        )}
                       </td>
                       <td style={{ textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
                         <button

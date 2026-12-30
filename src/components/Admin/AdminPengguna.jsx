@@ -78,7 +78,7 @@ const AdminPengguna = () => {
       if (err.status === 403) {
         setFetchError('Tidak diizinkan: Anda tidak memiliki akses Administrator.');
       } else {
-        setFetchError(err.message || 'Gagal memuat daftar pengguna dari database.');
+        setFetchError(err.message || 'Failed to load user list from the database.');
       }
     } finally {
       setIsLoadingUsers(false);
@@ -108,7 +108,7 @@ const AdminPengguna = () => {
       const statusText = nextStatus === 'Aktif' ? 'reactivated' : 'deactivated';
       showToast(`Account access for ${user.namaLengkap} has been successfully ${statusText}!`, nextStatus === 'Aktif' ? 'success' : 'warning');
     } catch (err) {
-      handleApiError(err, 'Gagal mengubah status akun.');
+      handleApiError(err, 'Failed to change account status.');
     }
   };
 
@@ -163,7 +163,7 @@ const AdminPengguna = () => {
       });
       showToast(`Account ${created.namaLengkap} (${created.email}) added successfully!`, 'success');
     } catch (err) {
-      handleApiError(err, 'Gagal menambahkan pengguna.');
+      handleApiError(err, 'Failed to add user.');
     }
   };
 
@@ -184,7 +184,7 @@ const AdminPengguna = () => {
       setEditingUser(null);
       showToast(`User data for ${editingUser.namaLengkap} updated successfully!`, 'success');
     } catch (err) {
-      handleApiError(err, 'Gagal memperbarui data pengguna.');
+      handleApiError(err, 'Failed to update user data.');
     }
   };
 
@@ -203,7 +203,7 @@ const AdminPengguna = () => {
       await loadUsers();
       showToast(`Account ${user.namaLengkap} has been removed from the system.`, 'warning');
     } catch (err) {
-      handleApiError(err, 'Gagal menghapus akun pengguna.');
+      handleApiError(err, 'Failed to delete user account.');
     }
   };
 
@@ -369,7 +369,7 @@ const AdminPengguna = () => {
                     </label>
                     <input
                       type="tel"
-                      placeholder="e.g. +62 812-3456-7890"
+                      placeholder="e.g. 0812-3456-7890"
                       value={addFormData.telepon}
                       onChange={(e) => setAddFormData({ ...addFormData, telepon: e.target.value })}
                       style={{ padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '0.95rem', fontFamily: 'inherit' }}

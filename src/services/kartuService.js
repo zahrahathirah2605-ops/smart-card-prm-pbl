@@ -99,7 +99,7 @@ export const cariKartu = async (kata = '') => {
 
   const res = await fetch(`${API_URL}/publik/kartu?cari=${encodeURIComponent(query)}`);
   if (!res.ok) {
-    throw new Error('Gagal memuat data, coba lagi');
+    throw new Error('Failed to load data, please try again.');
   }
   const rows = await res.json();
   return Array.isArray(rows) ? rows.map(mapRowToCard) : [];
@@ -127,7 +127,7 @@ export const ambilKartuBySlug = async (slug) => {
     return null;
   }
   if (!res.ok) {
-    throw new Error('Gagal memuat data, coba lagi');
+    throw new Error('Failed to load data, please try again.');
   }
   const row = await res.json();
   return mapRowToCard(row);
@@ -142,7 +142,7 @@ export const ambilKartuSayaApi = async () => {
     },
   });
   if (!res.ok) {
-    const err = new Error('Gagal memuat kartu saya');
+    const err = new Error('Failed to load your business card.');
     err.status = res.status;
     throw err;
   }
@@ -161,7 +161,7 @@ export const simpanKartuSayaApi = async (cardData) => {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    const err = new Error(data.error || 'Gagal menyimpan kartu');
+    const err = new Error(data.error || 'Failed to save business card.');
     err.status = res.status;
     throw err;
   }
@@ -177,7 +177,7 @@ export const kirimJanjiTemu = async (data) => {
     await delay(300);
     const saved = saveAppointment({ ...data, sumber: data.sumber || 'qr' });
     if (!saved) {
-      throw new Error('Gagal mengirim pengajuan janji temu. Pastikan semua kolom wajib telah diisi.');
+      throw new Error('Failed to submit appointment request. Please ensure all required fields are filled in.');
     }
     return saved;
   }
@@ -193,7 +193,7 @@ export const kirimJanjiTemu = async (data) => {
 
   const result = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(result.error || 'Gagal mengirim pengajuan janji temu.');
+    throw new Error(result.error || 'Failed to submit appointment request.');
   }
   return result;
 };
@@ -207,7 +207,7 @@ export const ambilJanjiTemuSayaApi = async () => {
     },
   });
   if (!res.ok) {
-    const err = new Error('Gagal memuat daftar janji temu.');
+    const err = new Error('Failed to load appointment list.');
     err.status = res.status;
     throw err;
   }
@@ -227,7 +227,7 @@ export const perbaruiStatusJanjiTemuApi = async (id, status, alasanRespon = '') 
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Gagal memperbarui status janji temu.');
+    throw new Error(data.error || 'Failed to update appointment status.');
   }
   return res.json();
 };
@@ -241,7 +241,7 @@ export const ambilKontakRelasiApi = async () => {
     },
   });
   if (!res.ok) {
-    const err = new Error('Gagal memuat daftar kontak relasi.');
+    const err = new Error('Failed to load relationship contacts.');
     err.status = res.status;
     throw err;
   }
@@ -261,7 +261,7 @@ export const simpanKontakRelasiApi = async (payload) => {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || 'Gagal menyimpan kontak relasi.');
+    throw new Error(data.error || 'Failed to save relationship contact.');
   }
   return data;
 };
@@ -277,7 +277,7 @@ export const hapusKontakRelasiApi = async (id) => {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || 'Gagal menghapus kontak relasi.');
+    throw new Error(data.error || 'Failed to delete relationship contact.');
   }
   return data;
 };

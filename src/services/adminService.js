@@ -11,7 +11,7 @@ const getAuthHeaders = () => {
 const handleApiResponse = async (res) => {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || 'Terjadi kesalahan pada server.');
+    const err = new Error(data.error || 'A server error occurred.');
     err.status = res.status;
     throw err;
   }

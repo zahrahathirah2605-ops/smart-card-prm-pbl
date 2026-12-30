@@ -11,6 +11,7 @@ import PhoneIcon from '@mui/icons-material/Phone';
 import EmailIcon from '@mui/icons-material/Email';
 import LanguageIcon from '@mui/icons-material/Language';
 import WorkIcon from '@mui/icons-material/Work';
+import InstagramIcon from '@mui/icons-material/Instagram';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import EditIcon from '@mui/icons-material/Edit';
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
@@ -50,7 +51,7 @@ const PublicCard = () => {
         setNotFound(true);
       }
     } catch (err) {
-      setErrorMsg(err.message || 'Gagal memuat data, coba lagi');
+      setErrorMsg(err.message || 'Failed to load data, please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -73,7 +74,7 @@ const PublicCard = () => {
       <div className="public-card-page">
         <PublicNavbar active="cari" hideScanAction={true} />
         <div className="card-main-content" style={{ textAlign: 'center', padding: '4rem 1.5rem', maxWidth: '560px', margin: '0 auto' }}>
-          <h1 className="page-title" style={{ color: '#dc2626', marginBottom: '0.75rem' }}>Gagal memuat data, coba lagi</h1>
+          <h1 className="page-title" style={{ color: '#dc2626', marginBottom: '0.75rem' }}>Failed to load data, please try again</h1>
           <p className="page-subtitle" style={{ marginBottom: '2rem' }}>{errorMsg}</p>
           <button type="button" className="btn-primary-action" onClick={loadCard}>
             Coba Lagi
@@ -89,9 +90,9 @@ const PublicCard = () => {
       <div className="public-card-page">
         <PublicNavbar active="cari" hideScanAction={true} />
         <div className="card-main-content" style={{ textAlign: 'center', padding: '4rem 1.5rem', maxWidth: '560px', margin: '0 auto' }}>
-          <h1 className="page-title" style={{ marginBottom: '0.75rem' }}>Kartu tidak ditemukan</h1>
+          <h1 className="page-title" style={{ marginBottom: '0.75rem' }}>Card not found</h1>
           <p className="page-subtitle" style={{ marginBottom: '2rem' }}>
-            Maaf, kartu nama digital dengan tautan tersebut tidak tersedia atau sudah tidak aktif.
+            Sorry, the digital business card at this link is unavailable or no longer active.
           </p>
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             {location.state?.from ? (
@@ -109,14 +110,14 @@ const PublicCard = () => {
                   className="btn-primary-action"
                   onClick={() => navigate('/cari')}
                 >
-                  Cari Pegawai / Dosen
+                  Find Staff / Faculty
                 </button>
                 <button
                   type="button"
                   className="btn-outline-action"
                   onClick={() => navigate('/')}
                 >
-                  Kembali ke Beranda
+                  Back to Home
                 </button>
               </>
             )}
@@ -224,6 +225,22 @@ const PublicCard = () => {
                   </a>
                 )}
 
+                {card.instagram && (
+                  <div className="action-contact-card">
+                    <span className="contact-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                      <InstagramIcon sx={{ fontSize: 20 }} />
+                    </span>
+                    <div className="contact-info-col">
+                      <span className="contact-type">Instagram</span>
+                      <span className="contact-val">
+                        {card.instagram.startsWith('@')
+                          ? card.instagram
+                          : `@${card.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/+$/, '')}`}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {card.twitterX && (
                   <div className="action-contact-card">
                     <span className="contact-icon" style={{ display: 'inline-flex', alignItems: 'center', fontWeight: 800 }}>
@@ -286,7 +303,7 @@ const PublicCard = () => {
                   className="btn-download-card-action"
                   onClick={handleDownloadImage}
                   disabled={isExporting}
-                  title="Unduh kartu nama digital dalam format gambar PNG HD"
+                  title="Download digital business card as HD PNG image"
                   style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem' }}
                 >
                   {isExporting ? (
