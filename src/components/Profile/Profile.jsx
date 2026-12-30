@@ -163,9 +163,9 @@ const Profile = () => {
         {/* Pengaturan Privasi Pencarian Publik */}
         <div className="profile-section-card" style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
           <div>
-            <h2 className="profile-section-title" style={{ marginBottom: '0.25rem' }}>Tampilkan di pencarian publik</h2>
+            <h2 className="profile-section-title" style={{ marginBottom: '0.25rem' }}>Show in public search</h2>
             <p className="profile-section-desc" style={{ margin: 0 }}>
-              Jika dimatikan, kartu Anda hanya bisa diakses lewat QR atau link langsung.
+              If turned off, your card can only be accessed via QR code or direct link.
             </p>
           </div>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontWeight: 600, color: '#12417D' }}>
@@ -185,7 +185,7 @@ const Profile = () => {
               }}
               style={{ width: '20px', height: '20px', accentColor: '#12417D', cursor: 'pointer' }}
             />
-            <span>{profile.tampilPublik !== false ? 'Aktif' : 'Nonaktif'}</span>
+            <span>{profile.tampilPublik !== false ? 'Active' : 'Inactive'}</span>
           </label>
         </div>
 
