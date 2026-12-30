@@ -193,7 +193,7 @@ const TambahKontakEksternal = () => {
         });
       })
       .catch((err) => {
-        const msg = err.message || 'Gagal menyimpan kontak relasi.';
+        const msg = err.message || 'Failed to save relationship contact.';
         showToast(msg, 'error');
       })
       .finally(() => {
@@ -427,7 +427,7 @@ const TambahKontakEksternal = () => {
                         id="telepon"
                         name="telepon"
                         className={`form-input with-left-icon ${errors.telepon || errors.kontak_gabungan ? 'input-error' : ''}`}
-                        placeholder="+62 812-xxxx-xxxx"
+                        placeholder="0812-xxxx-xxxx"
                         value={formData.telepon}
                         onChange={handleInputChange}
                         maxLength={20}

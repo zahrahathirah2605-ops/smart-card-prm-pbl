@@ -167,7 +167,7 @@ Smart Business Card & PRM System`
       }, 7000);
     } catch (err) {
       console.error('Failed to update appointment status:', err);
-      alert(err.message || 'Gagal memperbarui status janji temu di database.');
+      alert(err.message || 'Failed to update appointment status in the database.');
     } finally {
       setIsSendingEmail(false);
     }
@@ -221,7 +221,7 @@ Smart Business Card & PRM System`
           <div>
             <h1 className="prm-main-title">Manage PRM Appointments (Incoming)</h1>
             <p className="prm-main-desc">
-              Review meeting requests submitted by external partners. Click any row to inspect complete details, then accept or decline with automated email notification.
+              Review meeting requests submitted by external partners. Click any row to inspect complete details, then accept or decline and send the decision via Gmail draft.
             </p>
           </div>
         </div>
@@ -233,9 +233,9 @@ Smart Business Card & PRM System`
               {notificationBanner.type === 'accept' ? 'OK' : 'Notice'}
             </div>
             <div className="prm-email-alert-text">
-              <strong>Automated Email Notification Sent!</strong>
+              <strong>Appointment Status Updated — Gmail Draft Opened</strong>
               <p>
-                Status confirmation email for <b>{notificationBanner.status}</b> was sent to <b>{notificationBanner.email}</b> ({notificationBanner.nama}) along with your decision notes.
+                Status updated to <b>{notificationBanner.status}</b>. A Gmail draft for <b>{notificationBanner.email}</b> ({notificationBanner.nama}) has been opened so you can review and send the notification manually.
               </p>
               <div className="prm-email-alert-quote">"{notificationBanner.alasan}"</div>
             </div>
@@ -319,8 +319,8 @@ Smart Business Card & PRM System`
                   const namaPemohon = item.pemohon || item.pengaju || 'External Partner';
                   const emailTujuan = item.emailPemohon || 'external@partner.com';
                   const isPending = item.status === 'Pending Confirmation' || item.status === 'Menunggu Konfirmasi';
-                  const apptDt = item.date ? new Date(`${item.date}T${(item.jam || '23:59').slice(0, 5)}:00`) : null;
-                  const isExpired = Boolean(apptDt && !Number.isNaN(apptDt.getTime()) && apptDt.getTime() < Date.now());
+                  const apptDt = item.date ? new Date(`${item.date}T${(item.jam || '23:59').slice(0, 5)}:00+07:00`) : null;
+                  const isExpired = Boolean(apptDt && !Number.isNaN(apptDt.getTime()) && apptDt.getTime() <= Date.now());
 
                   return (
                     <tr
@@ -367,11 +367,6 @@ Smart Business Card & PRM System`
                         <span className={`prm-status-badge ${item.statusClass || 'status-ulang'}`}>
                           {item.status}
                         </span>
-                        {item.emailNotifikasi && (
-                          <div style={{ fontSize: '0.7rem', color: '#16a34a', marginTop: '4px', fontWeight: 500 }}>
-                            Automated email delivered
-                          </div>
-                        )}
                       </td>
                       <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                         {isPending ? (
@@ -453,8 +448,8 @@ Smart Business Card & PRM System`
         actions={
           <>
             {detailItem && (detailItem.status === 'Pending Confirmation' || detailItem.status === 'Menunggu Konfirmasi') && (() => {
-              const dt = detailItem.date ? new Date(`${detailItem.date}T${(detailItem.jam || '23:59').slice(0, 5)}:00`) : null;
-              const expired = Boolean(dt && !Number.isNaN(dt.getTime()) && dt.getTime() < Date.now());
+              const dt = detailItem.date ? new Date(`${detailItem.date}T${(detailItem.jam || '23:59').slice(0, 5)}:00+07:00`) : null;
+              const expired = Boolean(dt && !Number.isNaN(dt.getTime()) && dt.getTime() <= Date.now());
               return (
               <>
                 <button
@@ -632,7 +627,7 @@ Smart Business Card & PRM System`
               {/* Live Preview Email Notification */}
               <div className="prm-email-preview-box">
                 <div className="prm-preview-header">
-                  <span>Automated Email Preview:</span>
+                  <span>Gmail Draft Preview:</span>
                   <span className="prm-preview-to">To: {selectedItem.emailPemohon || 'external@partner.com'}</span>
                 </div>
                 <div className="prm-preview-content">
@@ -677,9 +672,9 @@ Smart Business Card & PRM System`
                   disabled={isSendingEmail}
                 >
                   {isSendingEmail ? (
-                    <>Sending Email...</>
+                    <>Saving &amp; Opening Gmail...</>
                   ) : (
-                    <>Send Notification & {actionType === 'accept' ? 'Accept' : 'Decline'}</>
+                    <>{actionType === 'accept' ? 'Accept' : 'Decline'} &amp; Open Gmail Draft</>
                   )}
                 </button>
               </div>

@@ -18,7 +18,7 @@ const AdminKartu = () => {
       const data = await getAdminCardsApi(q);
       setCards(data);
     } catch (err) {
-      setError(err.message || 'Gagal memuat daftar kartu nama digital.');
+      setError(err.message || 'Failed to load digital business cards.');
       setCards([]);
     } finally {
       setLoading(false);
@@ -37,7 +37,7 @@ const AdminKartu = () => {
         prev.map((c) => (c.id === card.id ? { ...c, tampilPublik: nextValue } : c))
       );
     } catch (err) {
-      setError(err.message || 'Gagal memperbarui visibilitas kartu.');
+      setError(err.message || 'Failed to update card visibility.');
     }
   };
 

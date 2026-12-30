@@ -65,6 +65,19 @@ const JanjiTemu = () => {
 
   const [fieldErrors, setFieldErrors] = useState({});
 
+  const getJakartaTodayYMD = () => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    return `${y}-${m}-${d}`;
+  };
+
   const validateForm = () => {
     const errors = {};
     if (!formData.namaLengkap.trim()) errors.namaLengkap = 'Full name is required.';
@@ -79,6 +92,18 @@ const JanjiTemu = () => {
     if (!formData.tanggal.trim()) errors.tanggal = 'Meeting date is required.';
     if (!formData.jam.trim()) errors.jam = 'Meeting time is required.';
     if (!formData.alasan.trim()) errors.alasan = 'Meeting purpose / agenda is required.';
+
+    if (formData.tanggal.trim()) {
+      const todayJakarta = getJakartaTodayYMD();
+      if (formData.tanggal.trim() < todayJakarta) {
+        errors.tanggal = 'Appointment cannot be scheduled for a past date or time. Please select a future date and time.';
+      } else if (formData.jam.trim()) {
+        const selectedDt = new Date(`${formData.tanggal.trim()}T${formData.jam.trim().slice(0, 5)}:00+07:00`);
+        if (!Number.isNaN(selectedDt.getTime()) && selectedDt.getTime() <= Date.now()) {
+          errors.jam = 'Appointment cannot be scheduled for a past date or time. Please select a future date and time.';
+        }
+      }
+    }
     return errors;
   };
 
@@ -88,12 +113,20 @@ const JanjiTemu = () => {
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      showToast('Please fill in all required fields (*) marked in red before submitting your request.', 'error');
+      const pastMsg = 'Appointment cannot be scheduled for a past date or time. Please select a future date and time.';
+      const hasPastError = errors.tanggal === pastMsg || errors.jam === pastMsg;
+      const otherKeys = Object.keys(errors).filter((k) => errors[k] !== pastMsg);
+
+      if (hasPastError && otherKeys.length === 0) {
+        showToast(pastMsg, 'error');
+      } else {
+        showToast('Please fill in all required fields (*) marked in red before submitting your request.', 'error');
+      }
       return;
     }
 
     if (!agreeTerms || !notRobot) {
-      showToast('Please check the agreement and "I am not a robot" verification box before submitting.', 'warning');
+      showToast('Please check the agreement and "I\'m not a robot" verification box before submitting.', 'warning');
       return;
     }
 
@@ -350,7 +383,7 @@ const JanjiTemu = () => {
                         type="tel"
                         name="telepon"
                         className={`jt-input ${fieldErrors.telepon ? 'jt-input-error' : ''}`}
-                        placeholder="+62 812-xxxx-xxxx"
+                        placeholder="0812-xxxx-xxxx"
                         value={formData.telepon}
                         onChange={handleChange}
                         required
@@ -371,7 +404,7 @@ const JanjiTemu = () => {
                         type="date"
                         name="tanggal"
                         className={`jt-input ${fieldErrors.tanggal ? 'jt-input-error' : ''}`}
-                        min={new Date().toISOString().split('T')[0]}
+                        min={getJakartaTodayYMD()}
                         value={formData.tanggal}
                         onChange={handleChange}
                         required
@@ -444,7 +477,7 @@ const JanjiTemu = () => {
                     />
                     <span className="jt-checkbox-custom"></span>
                     <span className="jt-checkbox-text" style={{ fontWeight: 600, color: '#1e293b' }}>
-                      Saya bukan robot
+                      I'm not a robot
                     </span>
                   </label>
                 </div>

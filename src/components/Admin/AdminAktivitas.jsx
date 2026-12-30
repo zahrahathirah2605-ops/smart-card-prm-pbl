@@ -193,6 +193,32 @@ const AdminAktivitas = () => {
     showNotification('Activity logs PDF file downloaded successfully!');
   };
 
+  const translateLogAction = (text = '') => {
+    const raw = String(text || '');
+    return raw
+      .replace(/^Login berhasil ke platform SmartCard PRM$/i, 'Successfully logged in to SmartCard PRM platform')
+      .replace(/^Login berhasil/i, 'Successful login')
+      .replace(/^Menyimpan kontak relasi/i, 'Saved relationship contact')
+      .replace(/^Menghapus kontak relasi/i, 'Deleted relationship contact')
+      .replace(/^Memperbarui data kartu nama digital & bio profil$/i, 'Updated digital business card data and bio profile')
+      .replace(/^Memperbarui kartu nama digital/i, 'Updated digital business card')
+      .replace(/^Mengonfirmasi janji temu PRM dengan mitra industri$/i, 'Confirmed PRM appointment with industry partner')
+      .replace(/^Mengunduh format PDF kartu nama digital untuk cetak$/i, 'Downloaded digital business card PDF format for printing')
+      .replace(/^Menonaktifkan akses akun/i, 'Deactivated account access for')
+      .replace(/^Menambahkan akun pengguna baru/i, 'Added new user account')
+      .replace(/^Admin membuat akun baru/i, 'Admin created a new account')
+      .replace(/^Admin memperbarui akun/i, 'Admin updated account')
+      .replace(/^Admin menghapus akun pengguna/i, 'Admin deleted user account')
+      .replace(/^Admin mengubah visibilitas kartu/i, 'Admin changed card visibility')
+      .replace(/^Pengunjung\s+(.+?)\s+mengajukan janji temu kepada\s+(.+)$/i, 'Visitor $1 requested an appointment with $2')
+      .replace(/^Memproses janji temu\s+(#\d+)\s+menjadi\s+Disetujui$/i, 'Processed appointment $1 as Accepted')
+      .replace(/^Memproses janji temu\s+(#\d+)\s+menjadi\s+Ditolak$/i, 'Processed appointment $1 as Declined')
+      .replace(/^Memproses janji temu/i, 'Processed appointment')
+      .replace(/^Mengubah kata sandi akun$/i, 'Updated account password')
+      .replace(/\s+menjadi\s+Visible/i, ' to Visible')
+      .replace(/\s+menjadi\s+Hidden/i, ' to Hidden');
+  };
+
   // Filter logs
   const filteredLogs = logs.filter((log) => {
     const matchSearch =
@@ -510,13 +536,7 @@ const AdminAktivitas = () => {
                         </td>
                         <td>
                           <div className="log-action-text">
-                            {log.aksi === 'Memperbarui data kartu nama digital & bio profil' ? 'Updated digital business card data and bio profile' :
-                             log.aksi === 'Mengonfirmasi janji temu PRM dengan mitra industri' ? 'Confirmed PRM appointment with industry partner' :
-                             log.aksi.startsWith('Menonaktifkan akses akun') ? log.aksi.replace('Menonaktifkan akses akun', 'Deactivated account access for') :
-                             log.aksi === 'Login berhasil ke platform SmartCard PRM' ? 'Successfully logged in to SmartCard PRM platform' :
-                             log.aksi === 'Mengunduh format PDF kartu nama digital untuk cetak' ? 'Downloaded digital business card PDF format for printing' :
-                             log.aksi.startsWith('Menambahkan akun pengguna baru') ? log.aksi.replace('Menambahkan akun pengguna baru', 'Added new user account') :
-                             log.aksi}
+                            {translateLogAction(log.aksi)}
                           </div>
                         </td>
                         <td>
@@ -537,14 +557,6 @@ const AdminAktivitas = () => {
                 onPageChange={setCurrentPage}
               />
             </div>
-            {users.length > CARDS_PER_PAGE && (
-              <Pagination
-                currentPage={cardsPage}
-                totalItems={users.length}
-                itemsPerPage={CARDS_PER_PAGE}
-                onPageChange={(page) => setCardsPage(page)}
-              />
-            )}
           </div>
         )}
 

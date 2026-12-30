@@ -226,7 +226,7 @@ const AdminTambahPengguna = () => {
                   </label>
                   <input
                     type="tel"
-                    placeholder="e.g. +62 812-3456-7890"
+                    placeholder="e.g. 0812-3456-7890"
                     value={formData.telepon}
                     onChange={(e) => setFormData({ ...formData, telepon: e.target.value })}
                     style={{ padding: '0.85rem 1rem', borderRadius: '10px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '0.95rem', fontFamily: 'inherit' }}

@@ -25,7 +25,7 @@ const PreviewKartu = () => {
       const data = await ambilKartuSayaApi();
       setCard(data);
     } catch (err) {
-      setErrorMsg(err.message || 'Gagal memuat pratinjau kartu.');
+      setErrorMsg(err.message || 'Failed to load card preview.');
     } finally {
       setIsLoading(false);
     }
