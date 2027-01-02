@@ -104,6 +104,15 @@ const KartuNama = () => {
       if (saved?.slug || saved?.id) {
         setCardId(saved.slug || saved.id);
       }
+      if (saved?.token) {
+        localStorage.setItem('smart_card_token', saved.token);
+      }
+      if (saved?.email) {
+        try {
+          const prevUser = JSON.parse(localStorage.getItem('smart_card_logged_user') || '{}');
+          localStorage.setItem('smart_card_logged_user', JSON.stringify({ ...prevUser, email: saved.email }));
+        } catch {}
+      }
       setSaveSuccess(true);
       setTimeout(() => {
         setSaveSuccess(false);
