@@ -197,6 +197,7 @@ app.get('/api/kartu-saya', verifikasiToken, async (req, res) => {
 
 // Endpoint internal: simpan perubahan kartu milik pengguna yang sedang login (hanya milik req.user.id_user)
 app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
+  const conn = await db.getConnection();
   try {
     await ensureFotoLongTextColumn();
     const {
@@ -204,13 +205,36 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
       instagram = '', twitterX = '', facebook = '', linkedin = '', portofolio = '', bio = '', tampilPublik
     } = req.body || {};
     const cleanNama = String(namaLengkap || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
     if (!cleanNama) {
       return res.status(400).json({ error: 'Full name is required.' });
     }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Invalid email format.' });
+    }
+    if (cleanEmail) {
+      const [emailDup] = await conn.query(
+        `SELECT id_user FROM users WHERE LOWER(email) = ? AND id_user <> ? LIMIT 1`,
+        [cleanEmail, req.user.id_user]
+      );
+      if (emailDup.length > 0) {
+        return res.status(409).json({ error: `Email "${cleanEmail}" is already registered.` });
+      }
+    }
+
     const newSlug = slugify(cleanNama) || `kartu-${req.user.id_user}`;
     const tampil = tampilPublik === false ? 0 : 1;
 
-    await db.query(
+    await conn.beginTransaction();
+
+    if (cleanEmail) {
+      await conn.query(
+        `UPDATE users SET email = ? WHERE id_user = ?`,
+        [cleanEmail, req.user.id_user]
+      );
+    }
+
+    await conn.query(
       `UPDATE kartu_nama_digital
        SET slug = ?, nama_lengkap = ?, jabatan = ?, instansi = ?, email = ?, nomor_telepon = ?, foto = ?,
            instagram = ?, twitter_x = ?, facebook = ?, linkedin = ?, portofolio = ?, bio = ?,
@@ -221,7 +245,7 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
         cleanNama,
         jabatan || '',
         instansi || '',
-        email || '',
+        cleanEmail,
         telepon || '',
         photoUrl || '',
         instagram,
@@ -235,6 +259,15 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
       ]
     );
 
+    await conn.commit();
+
+    const updatedEmail = cleanEmail || req.user.email;
+    const newToken = jwt.sign(
+      { id_user: req.user.id_user, email: updatedEmail, role: req.user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRES_IN || '1d' }
+    );
+
     await catatLog(req.user.id_user, 'edit_kartu', `Updated digital business card (${cleanNama})`);
 
     res.json({
@@ -243,7 +276,7 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
       namaLengkap: cleanNama,
       jabatan: jabatan || '',
       instansi: instansi || '',
-      email: email || '',
+      email: updatedEmail,
       telepon: telepon || '',
       photoUrl: photoUrl || '',
       instagram,
@@ -253,10 +286,14 @@ app.put('/api/kartu-saya', verifikasiToken, async (req, res) => {
       portofolio,
       bio,
       tampilPublik: Boolean(tampil),
+      token: newToken,
     });
   } catch (err) {
+    await conn.rollback().catch(() => {});
     console.error('Error PUT /api/kartu-saya:', err);
     res.status(500).json({ error: 'Failed to save your business card.' });
+  } finally {
+    conn.release();
   }
 });
 

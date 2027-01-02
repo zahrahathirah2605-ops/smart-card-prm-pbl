@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import PublicNavbar from '../Navbar/PublicNavbar';
+import AdminNavbar from '../Admin/AdminNavbar';
 import Footer from '../Footer/Footer';
 import DigitalCardBadge from '../KartuNama/DigitalCardBadge';
 import { getCardById, getUserCard, exportCardToImage } from '../../utils/cardStorage';
@@ -69,15 +70,17 @@ const PublicCard = () => {
     );
   }
 
+  const isFromAdmin = Boolean(location.state?.from?.includes('/admin'));
+
   if (errorMsg) {
     return (
       <div className="public-card-page">
-        <PublicNavbar active="cari" hideScanAction={true} />
+        {isFromAdmin ? <AdminNavbar active="aktivitas" /> : <PublicNavbar active="cari" hideScanAction={true} />}
         <div className="card-main-content" style={{ textAlign: 'center', padding: '4rem 1.5rem', maxWidth: '560px', margin: '0 auto' }}>
           <h1 className="page-title" style={{ color: '#dc2626', marginBottom: '0.75rem' }}>Failed to load data, please try again</h1>
           <p className="page-subtitle" style={{ marginBottom: '2rem' }}>{errorMsg}</p>
           <button type="button" className="btn-primary-action" onClick={loadCard}>
-            Coba Lagi
+            Try Again
           </button>
         </div>
         <Footer />
@@ -88,7 +91,7 @@ const PublicCard = () => {
   if (notFound || !card) {
     return (
       <div className="public-card-page">
-        <PublicNavbar active="cari" hideScanAction={true} />
+        {isFromAdmin ? <AdminNavbar active="aktivitas" /> : <PublicNavbar active="cari" hideScanAction={true} />}
         <div className="card-main-content" style={{ textAlign: 'center', padding: '4rem 1.5rem', maxWidth: '560px', margin: '0 auto' }}>
           <h1 className="page-title" style={{ marginBottom: '0.75rem' }}>Card not found</h1>
           <p className="page-subtitle" style={{ marginBottom: '2rem' }}>
@@ -144,7 +147,7 @@ const PublicCard = () => {
   return (
     <div className="public-card-page">
       {/* Selalu gunakan layout publik pada halaman kartu publik */}
-      <PublicNavbar active="card" hideScanAction={true} />
+      {isFromAdmin ? <AdminNavbar active="aktivitas" /> : <PublicNavbar active="card" hideScanAction={true} />}
 
       {/* Main Content */}
       <div className="card-main-content">
